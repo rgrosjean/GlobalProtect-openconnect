@@ -8,11 +8,13 @@
 #include "INIReader.h"
 #include "gpservice.h"
 #include "gpserviceadaptor.h"
+#include "processerror.h"
 #include "tunnelevent.h"
 
 GPService::GPService(QObject *parent)
     : QObject(parent)
     , openconnect(new QProcess)
+    , partialLineTimer(new QTimer(this))
 {
     // Register the DBus service
     new GPServiceAdaptor(this);
@@ -29,6 +31,12 @@ GPService::GPService(QObject *parent)
     openconnect->setProcessChannelMode(QProcess::MergedChannels);
     QObject::connect(openconnect, &QProcess::readyReadStandardOutput, this, &GPService::onProcessOutput);
     QObject::connect(openconnect, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &GPService::onProcessFinished);
+
+    // Long enough for the rest of a line split across reads to arrive, so normal
+    // lines are logged whole; short enough to show a prompt while openconnect waits.
+    partialLineTimer->setSingleShot(true);
+    partialLineTimer->setInterval(500);
+    QObject::connect(partialLineTimer, &QTimer::timeout, this, &GPService::onPartialLineTimeout);
 }
 
 GPService::~GPService()
@@ -142,6 +150,7 @@ void GPService::connect(QString server, QString username, QString passwd)
 
     log("Start process with arguments: " + args.join(", "));
 
+    output.clear();
     openconnect->start(bin, args);
     openconnect->write((passwd + "\n").toUtf8());
 }
@@ -194,20 +203,35 @@ void GPService::onProcessStarted()
 void GPService::onProcessError(QProcess::ProcessError error)
 {
     log("Error occurred: " + QVariant::fromValue(error).toString());
-    vpnStatus = GPService::VpnNotConnected;
-    emit disconnected();
+    // A crash also ends in onProcessFinished, which reports the disconnect: reporting
+    // it here too would end a Gateway switch while the new Gateway login runs.
+    if (errorEndsProcess(error)) {
+        vpnStatus = GPService::VpnNotConnected;
+        emit disconnected();
+    }
 }
 
-// Reads whole lines only: a line split across two reads stays buffered until its
-// end arrives, so a message is never matched in two halves.
+// Matches whole lines only: a line split across two reads stays buffered until its
+// end arrives, so a message is never matched in two halves. An unfinished line is
+// still logged once openconnect goes quiet (see onPartialLineTimeout).
 void GPService::onProcessOutput()
 {
-    while (openconnect->canReadLine()) {
-        const QString line = QString::fromLocal8Bit(openconnect->readLine()).trimmed();
-        if (!line.isEmpty()) {
-            log(line);
-            applyTunnelEvent(line);
+    for (const OutputLine &line : output.append(openconnect->readAll())) {
+        if (!line.unlogged.isEmpty()) {
+            log(line.unlogged);
         }
+        applyTunnelEvent(line.text);
+    }
+    partialLineTimer->start();
+}
+
+// openconnect printed a line without a newline and went quiet: usually a prompt it
+// waits on, such as the one to accept an untrusted Gateway certificate.
+void GPService::onPartialLineTimeout()
+{
+    const QString partial = output.takePartial();
+    if (!partial.isEmpty()) {
+        log(partial);
     }
 }
 
@@ -244,11 +268,14 @@ void GPService::applyTunnelEvent(const QString &line)
 
 void GPService::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
-    // A last line without a newline.
-    const QString rest = QString::fromLocal8Bit(openconnect->readAll()).trimmed();
-    if (!rest.isEmpty()) {
-        log(rest);
+    // Output not read yet, and a last line without a newline.
+    partialLineTimer->stop();
+    for (const OutputLine &line : output.append(openconnect->readAll())) {
+        if (!line.unlogged.isEmpty()) {
+            log(line.unlogged);
+        }
     }
+    onPartialLineTimeout();
     log("Openconnect process exited with code " + QString::number(exitCode) + " and exit status " + QVariant::fromValue(exitStatus).toString());
     vpnStatus = GPService::VpnNotConnected;
     emit disconnected();

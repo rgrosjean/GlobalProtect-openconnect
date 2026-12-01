@@ -222,6 +222,23 @@ private slots:
         QCOMPARE(g.name(), QString("Paris"));
     }
 
+    // The Switch Gateway menu picks a Gateway by name among the current Portal's Gateways.
+    void findsGatewayByName()
+    {
+        const std::optional<GPGateway> g = findGateway({ berlin(), paris(), tokyo() }, "Paris");
+
+        QVERIFY(g.has_value());
+        QCOMPARE(g->address(), QString("paris.example.com"));
+    }
+
+    // A name from another Portal's Gateways, or the menu's "<None>" entry, finds nothing.
+    void findsNoGatewayForUnknownName()
+    {
+        QVERIFY(!findGateway({ berlin(), paris() }, "Tokyo").has_value());
+        QVERIFY(!findGateway({ berlin(), paris() }, QString()).has_value());
+        QVERIFY(!findGateway({}, "Paris").has_value());
+    }
+
     // The switch fallback timer read the VPN status: while the old Tunnel is still up
     // (or coming up) it runs on the previous Gateway, which becomes current again.
     void switchTimeoutWithOldTunnelUp_data()
@@ -242,6 +259,33 @@ private slots:
         QFETCH(bool, restores);
 
         QCOMPARE(switchTimeoutRestoresPreviousGateway(state), restores);
+    }
+
+    // The old Tunnel is still closing when the fallback timer fires (a slow logout or
+    // vpnc-script teardown): the switch waits for it instead of being dropped, but
+    // only twice more, so an openconnect that hangs while closing ends the switch.
+    void switchTimeoutKeepsWaitingWhileOldTunnelCloses_data()
+    {
+        QTest::addColumn<ConnectionState>("state");
+        QTest::addColumn<int>("waitsSoFar");
+        QTest::addColumn<bool>("keepsWaiting");
+
+        QTest::newRow("Disconnecting, first timeout") << ConnectionState::Disconnecting << 0 << true;
+        QTest::newRow("Disconnecting, second timeout") << ConnectionState::Disconnecting << 1 << true;
+        QTest::newRow("Disconnecting, third timeout") << ConnectionState::Disconnecting << 2 << false;
+        QTest::newRow("Connected") << ConnectionState::Connected << 0 << false;
+        QTest::newRow("Connecting") << ConnectionState::Connecting << 0 << false;
+        QTest::newRow("Reconnecting") << ConnectionState::Reconnecting << 0 << false;
+        QTest::newRow("Disconnected") << ConnectionState::Disconnected << 0 << false;
+    }
+
+    void switchTimeoutKeepsWaitingWhileOldTunnelCloses()
+    {
+        QFETCH(ConnectionState, state);
+        QFETCH(int, waitsSoFar);
+        QFETCH(bool, keepsWaiting);
+
+        QCOMPARE(switchTimeoutKeepsWaiting(state, waitsSoFar), keepsWaiting);
     }
 
     // The resource must exist and render, and be the right colour: grey, amber, green.

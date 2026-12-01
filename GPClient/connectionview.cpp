@@ -79,14 +79,19 @@ SwitchLogin switchLoginFor(const QString &portalAuthCookie)
     return portalAuthCookie.isEmpty() ? SwitchLogin::PortalThenGateway : SwitchLogin::Gateway;
 }
 
-GPGateway switchTargetAfterPortalLogin(const QList<GPGateway> &portalConfigGateways, const QString &pickedName, const GPGateway &preferred)
+std::optional<GPGateway> findGateway(const QList<GPGateway> &gateways, const QString &name)
 {
-    for (const GPGateway &g : portalConfigGateways) {
-        if (g.name() == pickedName) {
+    for (const GPGateway &g : gateways) {
+        if (g.name() == name) {
             return g;
         }
     }
-    return preferred;
+    return std::nullopt;
+}
+
+GPGateway switchTargetAfterPortalLogin(const QList<GPGateway> &portalConfigGateways, const QString &pickedName, const GPGateway &preferred)
+{
+    return findGateway(portalConfigGateways, pickedName).value_or(preferred);
 }
 
 bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout)
@@ -94,6 +99,13 @@ bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout)
     return stateAfterTimeout == ConnectionState::Connected
         || stateAfterTimeout == ConnectionState::Connecting
         || stateAfterTimeout == ConnectionState::Reconnecting;
+}
+
+bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar)
+{
+    // With the 30-second timer, the old Tunnel gets 90 seconds in all to close.
+    const int maxWaits = 2;
+    return stateFromVpn == ConnectionState::Disconnecting && waitsSoFar < maxWaits;
 }
 
 QString shieldResource(Shield shield)
