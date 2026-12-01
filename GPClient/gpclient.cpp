@@ -4,6 +4,8 @@
 #include <QtGui/QIcon>
 #include <plog/Log.h>
 
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QMessageBox>
 
 #include "gpclient.h"
@@ -18,11 +20,12 @@
 
 using namespace gpclient::helper;
 
-GPClient::GPClient(QWidget *parent, IVpn *vpn)
+GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     : QMainWindow(parent)
     , ui(new Ui::GPClient)
     , vpn(vpn)
     , settingsDialog(new SettingsDialog(this))
+    , theme(theme)
     , tunnelTimer(new QTimer(this))
     , switchTimeout(new QTimer(this))
 {
@@ -57,6 +60,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn)
     // Initialize the context menu of system tray.
     initSystemTrayIcon();
     setupActionsMenu();
+    applyTheme(theme);
     initVpnStatus();
 
     // Centre once the height follows the visible view.
@@ -166,7 +170,6 @@ void GPClient::initSystemTrayIcon()
     gatewaySwitchMenu->setIcon(QIcon::fromTheme("network-workgroup"));
     populateGateways();
 
-    systemTrayIcon->setIcon(QIcon(shieldResource(Shield::NotConnected)));
     systemTrayIcon->setToolTip("GlobalProtect");
     systemTrayIcon->setContextMenu(contextMenu);
 
@@ -276,13 +279,10 @@ void GPClient::updateConnectionStatus(ConnectionState newState)
     }
 
     const ConnectionView shown = presentConnection(state, tunnelSeconds());
-    const QIcon shieldIcon{ shieldResource(shown.shield) };
     const bool idle = state == ConnectionState::Disconnected;
 
+    showShield();
     ui->statusLabel->setText(shown.statusText);
-    // Rendered at the screen's pixel ratio, so the SVG stays sharp on HiDPI screens.
-    ui->statusImage->setAlignment(Qt::AlignCenter);
-    ui->statusImage->setPixmap(shieldIcon.pixmap(QSize(80, 80)));
     ui->connectButton->setText(shown.buttonText);
     ui->connectButton->setEnabled(shown.buttonEnabled);
     ui->portalInput->setReadOnly(!idle);
@@ -291,12 +291,75 @@ void GPClient::updateConnectionStatus(ConnectionState newState)
     populateGatewayInput(allGateways(), currentGateway());
     showView(shown.visibleView);
 
-    systemTrayIcon->setIcon(shieldIcon);
     connectAction->setText(shown.buttonText);
     connectAction->setEnabled(shown.buttonEnabled);
     gatewaySwitchMenu->setEnabled(gatewayPickFor(state) != GatewayPick::Ignore);
     clearAction->setEnabled(idle);
     resetMenuAction->setEnabled(idle);
+}
+
+// The shield for the state, in the theme's colours, in the window and in the tray.
+void GPClient::showShield()
+{
+    const Shield shield = presentConnection(state, tunnelSeconds()).shield;
+
+    // Rendered at the highest pixel ratio of the screens, so the shield stays sharp on
+    // HiDPI screens, also before the window is shown.
+    const qreal ratio = qApp->devicePixelRatio();
+    const QSize logicalSize(80, 80);
+    QPixmap statusPixmap = QPixmap::fromImage(renderShield(shield, theme.shields, logicalSize * ratio));
+    statusPixmap.setDevicePixelRatio(ratio);
+    ui->statusImage->setAlignment(Qt::AlignCenter);
+    ui->statusImage->setPixmap(statusPixmap);
+
+    QIcon trayIcon;
+    for (const int size : { 16, 22, 24, 32, 48, 64, 128, 256 }) {
+        trayIcon.addPixmap(QPixmap::fromImage(renderShield(shield, theme.shields, QSize(size, size))));
+    }
+    systemTrayIcon->setIcon(trayIcon);
+}
+
+void GPClient::applyTheme(const Theme &newTheme)
+{
+    theme = newTheme;
+
+    // The focus border follows the window text colour, like the rest of the window.
+    const ButtonColours &b = theme.button;
+    ui->connectButton->setStyleSheet(QString(
+        "#connectButton {"
+        "    background-color: %1;"
+        "    color: %2;"
+        "    border: 1px solid %1;"
+        "    border-radius: 6px;"
+        "    padding: 6px 12px;"
+        "    font-weight: bold;"
+        "}"
+        "#connectButton:hover {"
+        "    background-color: %3;"
+        "    border-color: %3;"
+        "}"
+        "#connectButton:pressed {"
+        "    background-color: %1;"
+        "    border-color: %1;"
+        "}"
+        "#connectButton:focus {"
+        "    border: 2px solid palette(window-text);"
+        "}"
+        "#connectButton:disabled {"
+        "    background-color: %4;"
+        "    border-color: %4;"
+        "    color: %5;"
+        "}")
+        .arg(b.background.name(), b.text.name(), b.hoverBackground.name(), b.disabledBackground.name(), b.disabledText.name()));
+
+    // Only the text colour is set on these labels; the rest follows the palette.
+    QPalette secondary;
+    secondary.setColor(QPalette::WindowText, theme.secondaryText);
+    for (QLabel *label : { ui->portalLabel, ui->gatewayLabel, ui->connectedPortalLabel, ui->activeForLabel }) {
+        label->setPalette(secondary);
+    }
+
+    showShield();
 }
 
 // Applies an in-progress state, except during a Gateway switch: "Switching Gateway..."

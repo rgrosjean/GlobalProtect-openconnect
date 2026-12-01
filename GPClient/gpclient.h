@@ -24,7 +24,11 @@ class GPClient : public QMainWindow
     Q_OBJECT
 
 public:
-    GPClient(QWidget *parent, IVpn *vpn);
+    GPClient(QWidget *parent, IVpn *vpn, const Theme &theme);
+
+    // Colours what the application palette does not cover: the shield in the window
+    // and the tray, the main button and the secondary labels.
+    void applyTheme(const Theme &theme);
 
     void activate();
     void quit();
@@ -88,8 +92,8 @@ private:
     QMenu *actionsMenu;
     QAction *resetMenuAction;
 
-    ConnectionState state { ConnectionState::Disconnected };
-    // When the current Tunnel came up; invalid while no Tunnel is up (including the
+    Theme theme;
+    ConnectionState state { ConnectionState::Disconnected };    // When the current Tunnel came up; invalid while no Tunnel is up (including the
     // part of a Gateway switch after the old Tunnel went down).
     QDateTime tunnelStartedAt;
     QTimer *tunnelTimer;  // refreshes the "Active for" text once per second while Connected
@@ -112,6 +116,7 @@ private:
     void populateGatewayInput(const QList<GPGateway> &gateways, const GPGateway &current);
     void updateConnectionStatus(ConnectionState newState);
     void updateUnlessSwitching(ConnectionState newState);
+    void showShield();
     qint64 tunnelSeconds() const;
     void switchGateway(const QString &name);
     void showView(VisibleView view);
