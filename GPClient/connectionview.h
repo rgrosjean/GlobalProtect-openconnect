@@ -90,9 +90,11 @@ GPGateway switchTargetAfterPortalLogin(const QList<GPGateway> &portalConfigGatew
 bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout);
 
 // Whether a Gateway switch keeps waiting when its fallback timer fires, given the
-// state read from the VPN: an old Tunnel still closing will go down, and the switch
-// must then log in to the new Gateway. Any other state ends the switch.
-bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn);
+// state read from the VPN and how often the switch already waited past its timer:
+// an old Tunnel still closing will go down, and the switch must then log in to the
+// new Gateway. The wait is capped, so an openconnect that hangs while closing does
+// not leave the switch running forever. Any other state ends the switch.
+bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar);
 
 // Qt resource path of the SVG icon drawn for a shield, used by the window and the tray.
 QString shieldResource(Shield shield);

@@ -101,9 +101,11 @@ bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout)
         || stateAfterTimeout == ConnectionState::Reconnecting;
 }
 
-bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn)
+bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar)
 {
-    return stateFromVpn == ConnectionState::Disconnecting;
+    // With the 30-second timer, the old Tunnel gets 90 seconds in all to close.
+    const int maxWaits = 2;
+    return stateFromVpn == ConnectionState::Disconnecting && waitsSoFar < maxWaits;
 }
 
 QString shieldResource(Shield shield)

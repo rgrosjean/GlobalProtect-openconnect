@@ -262,25 +262,30 @@ private slots:
     }
 
     // The old Tunnel is still closing when the fallback timer fires (a slow logout or
-    // vpnc-script teardown): the switch waits for it instead of being dropped.
+    // vpnc-script teardown): the switch waits for it instead of being dropped, but
+    // only twice more, so an openconnect that hangs while closing ends the switch.
     void switchTimeoutKeepsWaitingWhileOldTunnelCloses_data()
     {
         QTest::addColumn<ConnectionState>("state");
+        QTest::addColumn<int>("waitsSoFar");
         QTest::addColumn<bool>("keepsWaiting");
 
-        QTest::newRow("Disconnecting") << ConnectionState::Disconnecting << true;
-        QTest::newRow("Connected") << ConnectionState::Connected << false;
-        QTest::newRow("Connecting") << ConnectionState::Connecting << false;
-        QTest::newRow("Reconnecting") << ConnectionState::Reconnecting << false;
-        QTest::newRow("Disconnected") << ConnectionState::Disconnected << false;
+        QTest::newRow("Disconnecting, first timeout") << ConnectionState::Disconnecting << 0 << true;
+        QTest::newRow("Disconnecting, second timeout") << ConnectionState::Disconnecting << 1 << true;
+        QTest::newRow("Disconnecting, third timeout") << ConnectionState::Disconnecting << 2 << false;
+        QTest::newRow("Connected") << ConnectionState::Connected << 0 << false;
+        QTest::newRow("Connecting") << ConnectionState::Connecting << 0 << false;
+        QTest::newRow("Reconnecting") << ConnectionState::Reconnecting << 0 << false;
+        QTest::newRow("Disconnected") << ConnectionState::Disconnected << 0 << false;
     }
 
     void switchTimeoutKeepsWaitingWhileOldTunnelCloses()
     {
         QFETCH(ConnectionState, state);
+        QFETCH(int, waitsSoFar);
         QFETCH(bool, keepsWaiting);
 
-        QCOMPARE(switchTimeoutKeepsWaiting(state), keepsWaiting);
+        QCOMPARE(switchTimeoutKeepsWaiting(state, waitsSoFar), keepsWaiting);
     }
 
     // The resource must exist and render, and be the right colour: grey, amber, green.

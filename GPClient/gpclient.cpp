@@ -389,6 +389,7 @@ void GPClient::switchGateway(const QString &name)
     if (pick == GatewayPick::Switch) {
         updateConnectionStatus(ConnectionState::SwitchingGateway);
         vpn->disconnect();
+        switchWaits = 0;
         switchTimeout->start();
     }
 }
@@ -709,8 +710,9 @@ void GPClient::onSwitchTimeout()
     if (state == ConnectionState::SwitchingGateway && tunnelStartedAt.isValid()) {
         LOGW << "The Tunnel did not go down for the Gateway switch, reading the VPN status again.";
         const ConnectionState vpnState = stateFromVpn();
-        if (switchTimeoutKeepsWaiting(vpnState)) {
+        if (switchTimeoutKeepsWaiting(vpnState, switchWaits)) {
             LOGW << "The Tunnel is still closing, waiting for it before switching Gateway.";
+            ++switchWaits;
             switchTimeout->start();
             return;
         }
