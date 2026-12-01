@@ -4,6 +4,8 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
+#include <optional>
+
 #include "gpgateway.h"
 
 // Where the client is in its connection lifecycle. The window holds exactly one.
@@ -74,6 +76,10 @@ enum class SwitchLogin {
 // silent; without one it answers with a new SAML Login, so the Portal login runs first.
 SwitchLogin switchLoginFor(const QString &portalAuthCookie);
 
+// The Gateway with the given name, if the list has one. Gateway pickers name the
+// Gateway rather than give its position, so a pick never lands on another Portal's list.
+std::optional<GPGateway> findGateway(const QList<GPGateway> &gateways, const QString &name);
+
 // The Gateway a switch logs in to after its Portal login: the picked one if the new
 // Portal Config still lists it, otherwise the preferred one, as a normal Portal login.
 GPGateway switchTargetAfterPortalLogin(const QList<GPGateway> &portalConfigGateways, const QString &pickedName, const GPGateway &preferred);
@@ -82,6 +88,13 @@ GPGateway switchTargetAfterPortalLogin(const QList<GPGateway> &portalConfigGatew
 // back to the previous one, given the state read from the VPN when the fallback timer
 // fires: a Tunnel still up, coming up or reconnecting runs on the previous Gateway.
 bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout);
+
+// Whether a Gateway switch keeps waiting when its fallback timer fires, given the
+// state read from the VPN and how often the switch already waited past its timer:
+// an old Tunnel still closing will go down, and the switch must then log in to the
+// new Gateway. The wait is capped, so an openconnect that hangs while closing does
+// not leave the switch running forever. Any other state ends the switch.
+bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar);
 
 // Qt resource path of the SVG icon drawn for a shield, used by the window and the tray.
 QString shieldResource(Shield shield);

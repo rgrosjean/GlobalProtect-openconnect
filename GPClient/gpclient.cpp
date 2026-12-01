@@ -34,8 +34,9 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn)
 
     setupSettings();
 
-    // Restore portal from the previous settings
-    this->portal(settings::get("portal", "").toString());
+    // Restore portal from the previous settings. Not through portal(QString): the
+    // Gateway pickers it refills are created below, and filled from this Portal there.
+    ui->portalInput->setText(settings::get("portal", "").toString());
 
     // DBus service setup
     QObject *ov = dynamic_cast<QObject*>(vpn);
@@ -183,21 +184,26 @@ void GPClient::initSystemTrayIcon()
 }
 
 void GPClient::initVpnStatus() {
-    int status = vpn->status();
+    // If the Tunnel was already up when the client started, its real start time is
+    // unknown, so the timer counts from now.
+    updateConnectionStatus(stateFromVpn());
+}
 
-    if (status == 1) {
-        updateConnectionStatus(ConnectionState::Connecting);
-    } else if (status == 2) {
-        // The Tunnel was already up when the client started; its real start time is
-        // unknown, so the timer counts from now.
-        updateConnectionStatus(ConnectionState::Connected);
-    } else if (status == 3) {
-        updateConnectionStatus(ConnectionState::Disconnecting);
-    } else if (status == 4) {
+// The state matching the status the VPN service reports.
+ConnectionState GPClient::stateFromVpn() const
+{
+    switch (vpn->status()) {
+    case 1:
+        return ConnectionState::Connecting;
+    case 2:
+        return ConnectionState::Connected;
+    case 3:
+        return ConnectionState::Disconnecting;
+    case 4:
         // The Tunnel was lost and openconnect is retrying.
-        updateConnectionStatus(ConnectionState::Reconnecting);
-    } else {
-        updateConnectionStatus(ConnectionState::Disconnected);
+        return ConnectionState::Reconnecting;
+    default:
+        return ConnectionState::Disconnected;
     }
 }
 
@@ -219,18 +225,19 @@ void GPClient::populateGatewayMenu(const QList<GPGateway> &gateways, const GPGat
     gatewaySwitchMenu->clear();
 
     if (gateways.isEmpty()) {
-        gatewaySwitchMenu->addAction("<None>")->setData(-1);
+        gatewaySwitchMenu->addAction("<None>")->setData(QString());
         return;
     }
 
+    // Each entry holds the Gateway name: an index would point into another Portal's
+    // list if the Portal changed after the menu was filled.
     const QString currentGatewayName = current.name();
-    for (int i = 0; i < gateways.length(); i++) {
-        const GPGateway g = gateways.at(i);
+    for (const GPGateway &g : gateways) {
         QString iconImage = ":/images/radio_unselected.png";
         if (g.name() == currentGatewayName) {
             iconImage = ":/images/radio_selected.png";
         }
-        gatewaySwitchMenu->addAction(QIcon(iconImage), QString("%1 (%2)").arg(g.name(), g.address()))->setData(i);
+        gatewaySwitchMenu->addAction(QIcon(iconImage), QString("%1 (%2)").arg(g.name(), g.address()))->setData(g.name());
     }
 }
 
@@ -340,17 +347,22 @@ void GPClient::onSystemTrayActivated(QSystemTrayIcon::ActivationReason reason)
 
 void GPClient::onGatewayChanged(QAction *action)
 {
-    switchGateway(action->data().toInt());
+    // The "<None>" entry holds no name: there is nothing to switch to.
+    const QString name = action->data().toString();
+    if (!name.isEmpty()) {
+        switchGateway(name);
+    }
 }
 
+// The dropdown items are the Gateway names (see presentGateways).
 void GPClient::onGatewayInputActivated(int index)
 {
-    switchGateway(index);
+    switchGateway(ui->gatewayInput->itemText(index));
 }
 
 // The one Gateway switch path, shared by the tray's Switch Gateway menu and the
-// connected view's Gateway dropdown. The index is into allGateways().
-void GPClient::switchGateway(int index)
+// connected view's Gateway dropdown. The name is looked up in allGateways().
+void GPClient::switchGateway(const QString &name)
 {
     const GatewayPick pick = gatewayPickFor(state);
     if (pick == GatewayPick::Ignore) {
@@ -358,12 +370,13 @@ void GPClient::switchGateway(int index)
         return;
     }
 
-    const QList<GPGateway> gateways = allGateways();
-    if (index < 0 || index >= gateways.size()) {
+    const std::optional<GPGateway> found = findGateway(allGateways(), name);
+    if (!found) {
+        LOGW << "The Portal " << portal() << " has no Gateway " << name << ", ignoring the Gateway switch.";
         return;
     }
 
-    const auto g = gateways.at(index);
+    const GPGateway g = *found;
 
     // If the selected gateway is the same as the current gateway
     if (g.name() == currentGateway().name()) {
@@ -376,6 +389,7 @@ void GPClient::switchGateway(int index)
     if (pick == GatewayPick::Switch) {
         updateConnectionStatus(ConnectionState::SwitchingGateway);
         vpn->disconnect();
+        switchWaits = 0;
         switchTimeout->start();
     }
 }
@@ -597,9 +611,11 @@ QString GPClient::portal() const
     return input;
 }
 
+// The Gateway pickers list the Gateways saved for the Portal, so they follow it.
 void GPClient::portal(QString p)
 {
     ui->portalInput->setText(p);
+    populateGateways();
 }
 
 // The Gateways saved for the current Portal only: from its Portal Config, or the
@@ -687,12 +703,20 @@ void GPClient::onVPNReconnecting()
 
 // The old Tunnel never reported going down during a Gateway switch: show what the
 // VPN service reports instead of "Switching Gateway..." forever. A Tunnel still up runs
-// on the previous Gateway, so that one becomes current again.
+// on the previous Gateway, so that one becomes current again. A Tunnel still closing
+// will go down, so the switch waits for it.
 void GPClient::onSwitchTimeout()
 {
     if (state == ConnectionState::SwitchingGateway && tunnelStartedAt.isValid()) {
         LOGW << "The Tunnel did not go down for the Gateway switch, reading the VPN status again.";
-        initVpnStatus();
+        const ConnectionState vpnState = stateFromVpn();
+        if (switchTimeoutKeepsWaiting(vpnState, switchWaits)) {
+            LOGW << "The Tunnel is still closing, waiting for it before switching Gateway.";
+            ++switchWaits;
+            switchTimeout->start();
+            return;
+        }
+        updateConnectionStatus(vpnState);
         if (switchTimeoutRestoresPreviousGateway(state)) {
             LOGW << "The Tunnel is still on the Gateway " << gatewayBeforeSwitch.name() << ", restoring it as the current Gateway.";
             setCurrentGateway(gatewayBeforeSwitch);

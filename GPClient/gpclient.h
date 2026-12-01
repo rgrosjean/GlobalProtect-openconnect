@@ -94,6 +94,7 @@ private:
     QDateTime tunnelStartedAt;
     QTimer *tunnelTimer;  // refreshes the "Active for" text once per second while Connected
     QTimer *switchTimeout;  // ends a Gateway switch whose old Tunnel never reports going down
+    int switchWaits { 0 };  // how often switchTimeout restarted for an old Tunnel still closing
     GPGateway gatewayBeforeSwitch;  // the Gateway of the old Tunnel during a Gateway switch
 
     bool isQuickConnect { false };
@@ -105,13 +106,14 @@ private:
 
     void initSystemTrayIcon();
     void initVpnStatus();
+    ConnectionState stateFromVpn() const;
     void populateGateways();
     void populateGatewayMenu(const QList<GPGateway> &gateways, const GPGateway &current);
     void populateGatewayInput(const QList<GPGateway> &gateways, const GPGateway &current);
     void updateConnectionStatus(ConnectionState newState);
     void updateUnlessSwitching(ConnectionState newState);
     qint64 tunnelSeconds() const;
-    void switchGateway(int index);
+    void switchGateway(const QString &name);
     void showView(VisibleView view);
 
     void portalLogin();
