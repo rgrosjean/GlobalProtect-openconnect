@@ -20,10 +20,11 @@ enum VpnStatus {
     VpnReconnecting,  // the Tunnel was lost and openconnect is trying to get it back
 };
 
-// The DBus signal to emit after a status change.
+// What to report after a status change, as a DBus signal.
 enum class TunnelSignal {
     None,
-    Connected,     // connected(): the Tunnel is up, first or again
+    Connected,     // connected(): the Tunnel is up
+    Recovered,     // connected(): openconnect got the lost Tunnel back
     Reconnecting   // reconnecting(): the Tunnel was lost
 };
 

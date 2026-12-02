@@ -118,7 +118,7 @@ private slots:
             << VpnNotConnected << lost << VpnNotConnected << TunnelSignal::None;
 
         QTest::newRow("Recovered while Reconnecting")
-            << VpnReconnecting << recovered << VpnConnected << TunnelSignal::Connected;
+            << VpnReconnecting << recovered << VpnConnected << TunnelSignal::Recovered;
         QTest::newRow("Recovered while Connecting")
             << VpnConnecting << recovered << VpnConnecting << TunnelSignal::None;
         QTest::newRow("Recovered while Connected")

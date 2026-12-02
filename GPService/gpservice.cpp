@@ -238,15 +238,15 @@ void GPService::onPartialLineTimeout()
 // Moves the status along what an openconnect line says about the Tunnel.
 void GPService::applyTunnelEvent(const QString &line)
 {
-    const TunnelEvent event = tunnelEventFor(line);
-    const TunnelTransition next = tunnelTransition(vpnStatus, event);
+    const TunnelTransition next = tunnelTransition(vpnStatus, tunnelEventFor(line));
     vpnStatus = next.status;
 
     switch (next.signal) {
     case TunnelSignal::Connected:
-        if (event == TunnelEvent::Recovered) {
-            log("The Tunnel is back up.");
-        }
+        emit connected();
+        break;
+    case TunnelSignal::Recovered:
+        log("The Tunnel is back up.");
         emit connected();
         break;
     case TunnelSignal::Reconnecting:

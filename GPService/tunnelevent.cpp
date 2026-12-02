@@ -56,7 +56,7 @@ TunnelTransition tunnelTransition(VpnStatus status, TunnelEvent event)
         break;
     case TunnelEvent::Recovered:
         if (status == VpnReconnecting) {
-            return {VpnConnected, TunnelSignal::Connected};
+            return {VpnConnected, TunnelSignal::Recovered};
         }
         break;
     case TunnelEvent::Lost:
