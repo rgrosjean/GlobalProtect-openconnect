@@ -1,0 +1,39 @@
+#ifndef SERVICERESTART_H
+#define SERVICERESTART_H
+
+#include <QtCore/QtGlobal>
+
+#include "connectionview.h"
+
+// How long after disconnected() the GPService name may get its new owner for the
+// drop to count as a service restart. A restart takes well under a second.
+constexpr qint64 serviceRestartTimeLimitMs = 5000;
+
+// A Tunnel drop the client watches to tell a service restart from other drops.
+// When gpservice restarts, the old service stops openconnect and reports
+// disconnected(), then its bus name loses its owner and gets a new one.
+struct TunnelDrop {
+    bool watched { false };      // the Tunnel was up and the user did not take it down
+    qint64 droppedAtMs { 0 };    // when disconnected() arrived
+    bool ownerLost { false };    // the service name lost its owner after the drop
+};
+
+// The drop to watch when disconnected() arrives in the given state. A Disconnect
+// click, a Gateway switch or Quit has already left Connected and Reconnecting, so
+// only a drop the user did not ask for is watched.
+TunnelDrop watchTunnelDrop(ConnectionState stateAtDrop, qint64 nowMs);
+
+// The watched drop once the service name has lost its owner.
+TunnelDrop afterServiceOwnerLost(const TunnelDrop &drop);
+
+// Whether the client reconnects when the service name gets a new owner: the drop
+// was watched, the old owner went away after it, the new one came within the time
+// limit, and the user has not started anything since (the window is still on
+// Not Connected).
+bool reconnectsAfterServiceRestart(const TunnelDrop &drop, ConnectionState stateNow, qint64 newOwnerAtMs);
+
+// The drop once the service name got a new owner, whether or not the client
+// reconnected: one restart gets at most one reconnect.
+TunnelDrop afterNewServiceOwner(const TunnelDrop &drop);
+
+#endif // SERVICERESTART_H
