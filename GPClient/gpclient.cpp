@@ -30,7 +30,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     , tunnelTimer(new QTimer(this))
     , switchTimeout(new QTimer(this))
     , serviceWatcher(new QDBusServiceWatcher("com.yuezk.qt.GPService", QDBusConnection::systemBus(),
-          QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this))
+        QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this))
 {
     ui->setupUi(this);
 
