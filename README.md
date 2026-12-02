@@ -8,7 +8,7 @@
 > List of modifications:
 > * Switch to Qt6 (kakwa)
 >
-> Modified by Romain Grosjean, starting November 2026:
+> Modified in this fork, starting November 2026:
 > * **CAS Login** (Prisma Access Cloud Authentication Service, e.g. `*.gpcloudservice.com` with a Microsoft login):
 >   the Prelogin advertises CAS support and the embedded browser handles the `globalprotectcallback:` result.
 > * **Client identity** aligned with the official client (Client OS, OS version, client version, stable Host ID).
