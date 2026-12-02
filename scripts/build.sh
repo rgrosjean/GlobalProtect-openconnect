@@ -22,6 +22,7 @@ mkdir -p build
 log=build/build.log
 problems='\berror\b|warning:|undefined reference'
 
+echo "Building... (full output: $log)"
 if build >"$log" 2>&1; then
     grep -iE 'warning:' "$log" || true
     echo "Build OK (full output: $log)"
