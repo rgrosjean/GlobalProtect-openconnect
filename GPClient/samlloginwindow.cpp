@@ -42,9 +42,9 @@ SAMLLoginWindow::~SAMLLoginWindow()
     // Destroying the page runs pending toHtml() callbacks with an empty result.
     // Delete the view while this window is still whole and tell handleHtml() to
     // ignore them, otherwise it would show() a half-destroyed dialog.
+    // webView is null if the view has already closed and deleted itself.
     destroying = true;
-    delete webView;
-    webView = nullptr;
+    delete webView.data();
 }
 
 void SAMLLoginWindow::closeEvent(QCloseEvent *event)
@@ -55,6 +55,13 @@ void SAMLLoginWindow::closeEvent(QCloseEvent *event)
 
 void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest, const QString preloginUrl)
 {
+    if (!webView) {
+        LOGE << "The SAML login page was closed, cannot log in";
+        failed = true;
+        emit fail("ERR002", "The login page was closed, please try again.");
+        return;
+    }
+
     webView->page()->profile()->cookieStore()->deleteSessionCookies();
 
     if (samlMethod == "POST") {
@@ -169,8 +176,12 @@ void SAMLLoginWindow::checkSamlResult(QString username, QString preloginCookie, 
 
 void SAMLLoginWindow::onLoadFinished()
 {
-     LOGI << "Load finished " << webView->page()->url().toString();
-     webView->page()->toHtml([this] (const QString &html) { this->handleHtml(html); });
+    if (!webView) {
+        return;
+    }
+
+    LOGI << "Load finished " << webView->page()->url().toString();
+    webView->page()->toHtml([this] (const QString &html) { this->handleHtml(html); });
 }
 
 void SAMLLoginWindow::handleHtml(const QString &html)
