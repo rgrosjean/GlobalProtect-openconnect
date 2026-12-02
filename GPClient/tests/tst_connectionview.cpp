@@ -297,8 +297,8 @@ private slots:
         QTest::addColumn<QColor>("body");
         QTest::addColumn<QColor>("mark");
 
-        const ShieldColours latte = themeFor(ColourScheme::Light, Qt::white).shields;
-        const ShieldColours mocha = themeFor(ColourScheme::Dark, Qt::black).shields;
+        const ShieldColours latte = themeFor(Qt::ColorScheme::Light, Qt::white).shields;
+        const ShieldColours mocha = themeFor(Qt::ColorScheme::Dark, Qt::black).shields;
 
         QTest::newRow("Latte not connected") << Shield::NotConnected << latte << QColor("#8c8fa1") << QColor("#eff1f5");
         QTest::newRow("Latte in progress") << Shield::InProgress << latte << QColor("#df8e1d") << QColor("#eff1f5");

@@ -35,21 +35,6 @@ const char *flavourName(Flavour flavour)
     return flavour == Flavour::Mocha ? "Mocha" : "Latte";
 }
 
-ColourScheme desktopColourScheme()
-{
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    switch (QGuiApplication::styleHints()->colorScheme()) {
-    case Qt::ColorScheme::Dark:
-        return ColourScheme::Dark;
-    case Qt::ColorScheme::Light:
-        return ColourScheme::Light;
-    default:
-        break;
-    }
-#endif
-    return ColourScheme::Unknown;
-}
-
 } // namespace
 
 DesktopTheme::DesktopTheme(QObject *parent)
@@ -67,9 +52,7 @@ DesktopTheme::DesktopTheme(QObject *parent)
     connect(pendingUpdate, &QTimer::timeout, this, &DesktopTheme::update);
 
     qApp->installEventFilter(this);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, pendingUpdate, qOverload<>(&QTimer::start));
-#endif
 }
 
 // The application object receives ApplicationPaletteChange when the desktop palette
@@ -85,7 +68,7 @@ bool DesktopTheme::eventFilter(QObject *watched, QEvent *event)
 
 Theme DesktopTheme::fromDesktop()
 {
-    return themeFor(desktopColourScheme(), QGuiApplication::palette().color(QPalette::Active, QPalette::Window));
+    return themeFor(QGuiApplication::styleHints()->colorScheme(), QGuiApplication::palette().color(QPalette::Active, QPalette::Window));
 }
 
 void DesktopTheme::update()

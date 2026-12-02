@@ -19,7 +19,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Qt >= 6.6 is required (SingleApplication patch); Ubuntu 26.04 ships Qt 6.10
+    # Ubuntu 26.04 (Qt 6.10) is the oldest supported release; Qt >= 6.6 is required
     container: ubuntu:26.04
 
     steps:

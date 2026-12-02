@@ -11,7 +11,6 @@
 
 #include "theme.h"
 
-Q_DECLARE_METATYPE(ColourScheme)
 Q_DECLARE_METATYPE(Flavour)
 Q_DECLARE_METATYPE(QPalette::ColorRole)
 
@@ -35,8 +34,8 @@ const Colours mocha{
     QColor("#89b4fa"), QColor("#b4befe"), QColor("#a6e3a1"), QColor("#f9e2af")
 };
 
-Theme latteTheme() { return themeFor(ColourScheme::Light, QColor("#f0f0f0")); }
-Theme mochaTheme() { return themeFor(ColourScheme::Dark, QColor("#202020")); }
+Theme latteTheme() { return themeFor(Qt::ColorScheme::Light, QColor("#f0f0f0")); }
+Theme mochaTheme() { return themeFor(Qt::ColorScheme::Dark, QColor("#202020")); }
 
 // One row per flavour and palette role, with the agreed Catppuccin colour.
 void addRoleRows(const char *flavourName, const Theme &theme, const Colours &c)
@@ -79,26 +78,26 @@ private slots:
     // The desktop's colour scheme decides, whatever the system window colour.
     void schemePicksFlavour_data()
     {
-        QTest::addColumn<ColourScheme>("scheme");
+        QTest::addColumn<Qt::ColorScheme>("scheme");
         QTest::addColumn<QColor>("systemWindow");
         QTest::addColumn<Flavour>("flavour");
 
-        QTest::newRow("Dark, dark window") << ColourScheme::Dark << QColor("#202020") << Flavour::Mocha;
-        QTest::newRow("Dark, light window") << ColourScheme::Dark << QColor("#f0f0f0") << Flavour::Mocha;
-        QTest::newRow("Light, dark window") << ColourScheme::Light << QColor("#202020") << Flavour::Latte;
-        QTest::newRow("Light, light window") << ColourScheme::Light << QColor("#f0f0f0") << Flavour::Latte;
+        QTest::newRow("Dark, dark window") << Qt::ColorScheme::Dark << QColor("#202020") << Flavour::Mocha;
+        QTest::newRow("Dark, light window") << Qt::ColorScheme::Dark << QColor("#f0f0f0") << Flavour::Mocha;
+        QTest::newRow("Light, dark window") << Qt::ColorScheme::Light << QColor("#202020") << Flavour::Latte;
+        QTest::newRow("Light, light window") << Qt::ColorScheme::Light << QColor("#f0f0f0") << Flavour::Latte;
     }
 
     void schemePicksFlavour()
     {
-        QFETCH(ColourScheme, scheme);
+        QFETCH(Qt::ColorScheme, scheme);
         QFETCH(QColor, systemWindow);
         QFETCH(Flavour, flavour);
 
         QCOMPARE(themeFor(scheme, systemWindow).flavour, flavour);
     }
 
-    // No scheme reported (or Qt older than 6.5): the system window colour decides.
+    // The desktop reports no scheme: the system window colour decides.
     void unknownSchemeFollowsWindowColour_data()
     {
         QTest::addColumn<QColor>("systemWindow");
@@ -115,7 +114,7 @@ private slots:
         QFETCH(QColor, systemWindow);
         QFETCH(Flavour, flavour);
 
-        QCOMPARE(themeFor(ColourScheme::Unknown, systemWindow).flavour, flavour);
+        QCOMPARE(themeFor(Qt::ColorScheme::Unknown, systemWindow).flavour, flavour);
     }
 
     // Active and inactive windows look the same.

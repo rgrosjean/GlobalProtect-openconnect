@@ -37,6 +37,8 @@ A GlobalProtect VPN client (GUI) for Linux based on Openconnect and built with Q
 
 ## Build & Install from source code
 
+The client needs Qt 6.6 or newer. Ubuntu 26.04 or newer is supported; older releases such as Ubuntu 24.04 and Debian 12 ship Qt 6.4 and cannot build it.
+
 Clone this repo with:
 
 ```sh

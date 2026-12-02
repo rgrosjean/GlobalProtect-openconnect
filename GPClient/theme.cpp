@@ -56,14 +56,14 @@ const Catppuccin mocha{
     QColor(0xf9, 0xe2, 0xaf),  // Yellow
 };
 
-Flavour pickFlavour(ColourScheme scheme, const QColor &systemWindow)
+Flavour pickFlavour(Qt::ColorScheme scheme, const QColor &systemWindow)
 {
     switch (scheme) {
-    case ColourScheme::Dark:
+    case Qt::ColorScheme::Dark:
         return Flavour::Mocha;
-    case ColourScheme::Light:
+    case Qt::ColorScheme::Light:
         return Flavour::Latte;
-    case ColourScheme::Unknown:
+    case Qt::ColorScheme::Unknown:
         break;
     }
     return systemWindow.lightness() < 128 ? Flavour::Mocha : Flavour::Latte;
@@ -97,9 +97,7 @@ QPalette paletteFrom(const Catppuccin &c)
         p.setColor(group, QPalette::LinkVisited, c.lavender);
         p.setColor(group, QPalette::ToolTipBase, c.surface0);
         p.setColor(group, QPalette::ToolTipText, c.text);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         p.setColor(group, QPalette::Accent, c.blue);
-#endif
     }
     p.setColor(QPalette::Disabled, QPalette::WindowText, c.overlay0);
     p.setColor(QPalette::Disabled, QPalette::Text, c.overlay0);
@@ -111,7 +109,7 @@ QPalette paletteFrom(const Catppuccin &c)
 
 } // namespace
 
-Theme themeFor(ColourScheme scheme, const QColor &systemWindow)
+Theme themeFor(Qt::ColorScheme scheme, const QColor &systemWindow)
 {
     const Flavour flavour = pickFlavour(scheme, systemWindow);
     const Catppuccin &c = flavour == Flavour::Mocha ? mocha : latte;

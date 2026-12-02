@@ -10,14 +10,6 @@ enum class Flavour {
     Mocha
 };
 
-// The desktop's light or dark setting. Mirrors Qt::ColorScheme, which only exists
-// from Qt 6.5; Unknown also stands for an older Qt.
-enum class ColourScheme {
-    Unknown,
-    Light,
-    Dark
-};
-
 // The colours the shields are drawn in, in the window and in the tray.
 struct ShieldColours {
     QColor connected;
@@ -44,8 +36,9 @@ struct Theme {
     ButtonColours button;
 };
 
-// The theme for the desktop's colour scheme and its system palette's window colour.
-// Pure: no widget or application object is needed, so it can be tested alone.
-Theme themeFor(ColourScheme scheme, const QColor &systemWindow);
+// The theme for the desktop's colour scheme and its system palette's window colour,
+// which decides when the scheme is Unknown. Pure: no widget or application object is
+// needed, so it can be tested alone.
+Theme themeFor(Qt::ColorScheme scheme, const QColor &systemWindow);
 
 #endif // THEME_H
