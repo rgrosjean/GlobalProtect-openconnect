@@ -58,7 +58,7 @@ void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest,
     if (!webView) {
         LOGE << "The SAML login page was closed, cannot log in";
         failed = true;
-        emit fail("ERR003", "The login page was closed, please try again.");
+        emit fail("ERR002", "The login page was closed, please try again.");
         return;
     }
 
@@ -176,12 +176,12 @@ void SAMLLoginWindow::checkSamlResult(QString username, QString preloginCookie, 
 
 void SAMLLoginWindow::onLoadFinished()
 {
-     if (!webView) {
-         return;
-     }
+    if (!webView) {
+        return;
+    }
 
-     LOGI << "Load finished " << webView->page()->url().toString();
-     webView->page()->toHtml([this] (const QString &html) { this->handleHtml(html); });
+    LOGI << "Load finished " << webView->page()->url().toString();
+    webView->page()->toHtml([this] (const QString &html) { this->handleHtml(html); });
 }
 
 void SAMLLoginWindow::handleHtml(const QString &html)

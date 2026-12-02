@@ -52,7 +52,8 @@ private slots:
     }
 
     // A view that closed itself cannot load the login page: login() reports a
-    // failure instead of using the null view.
+    // failure instead of using the null view. The failure is ERR002, the code
+    // PortalAuthenticator retries with a new window.
     void loginAfterWebViewClosedFails()
     {
         auto *window = new SAMLLoginWindow;
@@ -66,6 +67,7 @@ private slots:
         window->login("POST", "<html></html>", "https://portal.example.com");
 
         QCOMPARE(failSpy.count(), 1);
+        QCOMPARE(failSpy.at(0).at(0).toString(), QString("ERR002"));
 
         delete window;
     }
