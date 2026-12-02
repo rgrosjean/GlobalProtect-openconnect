@@ -11,8 +11,34 @@ enum class TunnelEvent {
     Recovered    // openconnect reached the Gateway again after a loss
 };
 
+// The status GPService reports over DBus, as the int returned by status().
+enum VpnStatus {
+    VpnNotConnected,
+    VpnConnecting,
+    VpnConnected,
+    VpnDisconnecting,
+    VpnReconnecting,  // the Tunnel was lost and openconnect is trying to get it back
+};
+
+// The DBus signal to emit after a status change.
+enum class TunnelSignal {
+    None,
+    Connected,     // connected(): the Tunnel is up, first or again
+    Reconnecting   // reconnecting(): the Tunnel was lost
+};
+
+struct TunnelTransition {
+    VpnStatus status;
+    TunnelSignal signal;
+};
+
 // Pure mapping from one line of openconnect output (stdout or stderr) to a
 // TunnelEvent. No QProcess or DBus dependency, so it can be tested alone.
 TunnelEvent tunnelEventFor(const QString &line);
+
+// The status and signal that follow an event while the status is `status`.
+// A lost Tunnel is only reported once it was up, and a recovery only after a loss:
+// the same messages are printed while the Tunnel first comes up.
+TunnelTransition tunnelTransition(VpnStatus status, TunnelEvent event);
 
 #endif // TUNNELEVENT_H
