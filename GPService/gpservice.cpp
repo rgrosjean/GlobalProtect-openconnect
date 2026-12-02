@@ -122,7 +122,7 @@ void GPService::quit()
 void GPService::connect(QString server, QString username, QString passwd)
 {
     if (vpnStatus != VpnNotConnected) {
-        log("VPN status is: " + QVariant::fromValue(vpnStatus).toString());
+        log("VPN status is: " + QString::number(vpnStatus));
         return;
     }
 
@@ -191,7 +191,7 @@ void GPService::disconnect()
 
 int GPService::status()
 {
-    return vpnStatus;
+    return static_cast<int>(vpnStatus);
 }
 
 void GPService::onProcessStarted()
@@ -239,7 +239,7 @@ void GPService::onPartialLineTimeout()
 void GPService::applyTunnelEvent(const QString &line)
 {
     const TunnelEvent event = tunnelEventFor(line);
-    const TunnelTransition next = tunnelTransition(static_cast<VpnStatus>(vpnStatus), event);
+    const TunnelTransition next = tunnelTransition(vpnStatus, event);
     vpnStatus = next.status;
 
     switch (next.signal) {

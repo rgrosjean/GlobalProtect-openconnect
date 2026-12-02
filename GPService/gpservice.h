@@ -50,7 +50,7 @@ private:
     OpenconnectOutput output;
     QTimer *partialLineTimer;  // logs an unfinished line, such as a prompt, once openconnect goes quiet
     bool aboutToQuit = false;
-    int vpnStatus = VpnNotConnected;
+    VpnStatus vpnStatus = VpnNotConnected;
 
     void log(QString msg);
     void applyTunnelEvent(const QString &line);
