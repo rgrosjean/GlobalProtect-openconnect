@@ -42,9 +42,9 @@ SAMLLoginWindow::~SAMLLoginWindow()
     // Destroying the page runs pending toHtml() callbacks with an empty result.
     // Delete the view while this window is still whole and tell handleHtml() to
     // ignore them, otherwise it would show() a half-destroyed dialog.
+    // webView is null if the view has already closed and deleted itself.
     destroying = true;
-    delete webView;
-    webView = nullptr;
+    delete webView.data();
 }
 
 void SAMLLoginWindow::closeEvent(QCloseEvent *event)

@@ -66,6 +66,40 @@ target_link_libraries(tst_privatelog Qt6::Test Qt6::Core)
 add_test(NAME tst_privatelog COMMAND tst_privatelog)
 set_tests_properties(tst_privatelog PROPERTIES TIMEOUT 60)
 
+# Tests that the SAML login window deletes its web view exactly once.
+add_executable(tst_samlloginwindow
+    tst_samlloginwindow.cpp
+    ../samlloginwindow.cpp
+    ../enhancedwebview.cpp
+    ../enhancedwebpage.cpp
+    ../cdpcommand.cpp
+    ../cdpcommandmanager.cpp
+    ../gpcallbackhandler.cpp
+    ../gphelper.cpp
+    ../gpgateway.cpp
+    ../clientos.cpp
+)
+add_dependencies(tst_samlloginwindow plog-${PROJECT_NAME})
+target_include_directories(tst_samlloginwindow PRIVATE
+    ${CMAKE_SOURCE_DIR}/GPClient
+    ${plog_INCLUDE_DIR}
+    ${QTKEYCHAIN_INCLUDE_DIRS}/qt6keychain
+)
+target_link_libraries(tst_samlloginwindow
+    Qt6::Test
+    Qt6::Widgets
+    Qt6::Network
+    Qt6::WebSockets
+    Qt6::WebEngineCore
+    Qt6::WebEngineWidgets
+    ${QTKEYCHAIN_LIBRARIES}
+)
+add_test(NAME tst_samlloginwindow COMMAND tst_samlloginwindow)
+set_tests_properties(tst_samlloginwindow PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 60
+)
+
 # Tests for the request helper that every Portal and Gateway request goes through.
 find_program(OPENSSL_EXECUTABLE openssl)
 if (NOT OPENSSL_EXECUTABLE)

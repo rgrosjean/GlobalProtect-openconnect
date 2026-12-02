@@ -2,6 +2,7 @@
 #define SAMLLOGINWINDOW_H
 
 #include <QtCore/QMap>
+#include <QtCore/QPointer>
 #include <QtGui/QCloseEvent>
 #include <QtWidgets/QDialog>
 
@@ -33,7 +34,8 @@ private:
     bool failed { false };
     bool done { false };
     bool destroying { false };
-    EnhancedWebView *webView { nullptr };
+    // Null once the view has closed itself (it has Qt::WA_DeleteOnClose)
+    QPointer<EnhancedWebView> webView;
     QMap<QString, QString> samlResult;
 
     void closeEvent(QCloseEvent *event);
