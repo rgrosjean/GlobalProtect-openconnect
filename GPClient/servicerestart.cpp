@@ -25,3 +25,8 @@ TunnelDrop afterNewServiceOwner(const TunnelDrop &)
 {
     return {};
 }
+
+bool connectCallsService(ConnectStart start, bool serviceHasOwner)
+{
+    return start == ConnectStart::User || serviceHasOwner;
+}

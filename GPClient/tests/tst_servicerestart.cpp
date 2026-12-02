@@ -106,6 +106,21 @@ private slots:
         QVERIFY(!reconnectsAfterServiceRestart(used, ConnectionState::Disconnected, droppedAt + 1000));
         QVERIFY(!reconnectsAfterServiceRestart(lostAgain, ConnectionState::Disconnected, droppedAt + 1000));
     }
+
+    // The reconnect's login can take minutes (SAML): if the service was stopped
+    // meanwhile, calling it would start it again by DBus activation.
+    void reconnectCallsTheServiceOnlyWhileItsNameHasAnOwner()
+    {
+        QVERIFY(connectCallsService(ConnectStart::ReconnectAfterRestart, true));
+        QVERIFY(!connectCallsService(ConnectStart::ReconnectAfterRestart, false));
+    }
+
+    // A Connect the user asked for may start the service, as before.
+    void userConnectCallsTheServiceWithOrWithoutAnOwner()
+    {
+        QVERIFY(connectCallsService(ConnectStart::User, true));
+        QVERIFY(connectCallsService(ConnectStart::User, false));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestServiceRestart)

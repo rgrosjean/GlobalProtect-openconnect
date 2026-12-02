@@ -112,6 +112,8 @@ private:
     QDBusServiceWatcher *serviceWatcher;
     QElapsedTimer clock;  // monotonic time for tunnelDrop
     TunnelDrop tunnelDrop;
+    bool serviceHasOwner { false };  // the GPService name has an owner on the system bus
+    ConnectStart connectStart { ConnectStart::User };  // who started the current Connect flow
 
     bool isQuickConnect { false };
     PortalConfigResponse portalConfig;
@@ -131,6 +133,7 @@ private:
     void showShield();
     qint64 tunnelSeconds() const;
     void switchGateway(const QString &name);
+    void connectOrDisconnect(ConnectStart start);
     void showView(VisibleView view);
 
     void portalLogin();

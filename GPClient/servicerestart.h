@@ -36,4 +36,16 @@ bool reconnectsAfterServiceRestart(const TunnelDrop &drop, ConnectionState state
 // reconnected: one restart gets at most one reconnect.
 TunnelDrop afterNewServiceOwner(const TunnelDrop &drop);
 
+// Who started the Connect flow whose login just succeeded.
+enum class ConnectStart {
+    User,                  // a click on Connect, the tray or --now
+    ReconnectAfterRestart  // the reconnect after a service restart
+};
+
+// Whether the client asks the service to connect once the login succeeded. The
+// service is DBus-activatable, so a call while its name has no owner starts it
+// again: the reconnect, which the user did not ask for, does not call it then
+// (the service was stopped during the login, which can take minutes with SAML).
+bool connectCallsService(ConnectStart start, bool serviceHasOwner);
+
 #endif // SERVICERESTART_H
