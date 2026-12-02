@@ -29,12 +29,9 @@ TunnelDrop afterServiceOwnerLost(const TunnelDrop &drop);
 // Whether the client reconnects when the service name gets a new owner: the drop
 // was watched, the old owner went away after it, the new one came within the time
 // limit, and the user has not started anything since (the window is still on
-// Not Connected).
+// Not Connected). Once the new owner came, the client forgets the drop (a default
+// TunnelDrop), whether or not it reconnected: one restart gets at most one reconnect.
 bool reconnectsAfterServiceRestart(const TunnelDrop &drop, ConnectionState stateNow, qint64 newOwnerAtMs);
-
-// The drop once the service name got a new owner, whether or not the client
-// reconnected: one restart gets at most one reconnect.
-TunnelDrop afterNewServiceOwner(const TunnelDrop &drop);
 
 // Who started the Connect flow whose login just succeeded.
 enum class ConnectStart {

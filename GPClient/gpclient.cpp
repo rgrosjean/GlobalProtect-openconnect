@@ -842,7 +842,7 @@ void GPClient::onServiceOwnerGained()
 {
     serviceHasOwner = true;
     const bool reconnect = reconnectsAfterServiceRestart(tunnelDrop, state, clock.elapsed());
-    tunnelDrop = afterNewServiceOwner(tunnelDrop);
+    tunnelDrop = {};  // one restart gets at most one reconnect
     if (reconnect) {
         LOGI << "GPService restarted while the Tunnel was up, reconnecting the Tunnel to the Gateway " << currentGateway().name() << "...";
         connectOrDisconnect(ConnectStart::ReconnectAfterRestart);

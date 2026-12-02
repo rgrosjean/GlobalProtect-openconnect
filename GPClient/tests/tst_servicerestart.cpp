@@ -113,13 +113,14 @@ private slots:
         QVERIFY(!reconnectsAfterServiceRestart(restartDrop(ConnectionState::Connected), stateNow, droppedAt + 500));
     }
 
-    // The reconnect failed and the service restarts again: the drop was already used.
+    // The reconnect failed and the service restarts again: GPClient forgot the drop
+    // when the new owner came, and a forgotten drop gets no reconnect.
     void reconnectsOncePerRestart()
     {
-        const TunnelDrop used = afterNewServiceOwner(restartDrop(ConnectionState::Connected));
-        const TunnelDrop lostAgain = afterServiceOwnerLost(used);
+        const TunnelDrop forgotten {};
+        const TunnelDrop lostAgain = afterServiceOwnerLost(forgotten);
 
-        QVERIFY(!reconnectsAfterServiceRestart(used, ConnectionState::Disconnected, droppedAt + 1000));
+        QVERIFY(!reconnectsAfterServiceRestart(forgotten, ConnectionState::Disconnected, droppedAt + 1000));
         QVERIFY(!reconnectsAfterServiceRestart(lostAgain, ConnectionState::Disconnected, droppedAt + 1000));
     }
 

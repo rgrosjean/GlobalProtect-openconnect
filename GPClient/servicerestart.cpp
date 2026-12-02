@@ -21,11 +21,6 @@ bool reconnectsAfterServiceRestart(const TunnelDrop &drop, ConnectionState state
         && newOwnerAtMs - drop.droppedAtMs <= serviceRestartTimeLimitMs;
 }
 
-TunnelDrop afterNewServiceOwner(const TunnelDrop &)
-{
-    return {};
-}
-
 bool connectCallsService(ConnectStart start, bool serviceHasOwner)
 {
     return start == ConnectStart::User || serviceHasOwner;
