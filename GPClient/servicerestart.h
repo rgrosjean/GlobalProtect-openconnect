@@ -3,7 +3,7 @@
 
 #include <QtCore/QtGlobal>
 
-#include "connectionview.h"
+#include "connectionstate.h"
 
 // How long after disconnected() the GPService name may get its new owner for the
 // drop to count as a service restart. A restart takes well under a second.
