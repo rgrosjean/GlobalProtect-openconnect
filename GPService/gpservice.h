@@ -6,6 +6,7 @@
 #include <QtCore/QTimer>
 
 #include "openconnectoutput.h"
+#include "tunnelevent.h"
 
 static QList<QString> binaryPaths = QList<QString>() <<
     "/usr/local/bin/openconnect" <<
@@ -24,14 +25,6 @@ public:
     ~GPService();
 
     void quit();
-
-    enum VpnStatus {
-        VpnNotConnected,
-        VpnConnecting,
-        VpnConnected,
-        VpnDisconnecting,
-        VpnReconnecting,  // the Tunnel was lost and openconnect is trying to get it back
-    };
 
 signals:
     void connected();      // the Tunnel is up, first or again after reconnecting()
@@ -57,7 +50,7 @@ private:
     OpenconnectOutput output;
     QTimer *partialLineTimer;  // logs an unfinished line, such as a prompt, once openconnect goes quiet
     bool aboutToQuit = false;
-    int vpnStatus = GPService::VpnNotConnected;
+    int vpnStatus = VpnNotConnected;
 
     void log(QString msg);
     void applyTunnelEvent(const QString &line);

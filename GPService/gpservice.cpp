@@ -121,7 +121,7 @@ void GPService::quit()
 
 void GPService::connect(QString server, QString username, QString passwd)
 {
-    if (vpnStatus != GPService::VpnNotConnected) {
+    if (vpnStatus != VpnNotConnected) {
         log("VPN status is: " + QVariant::fromValue(vpnStatus).toString());
         return;
     }
@@ -184,7 +184,7 @@ bool GPService::isValidVersion(QString &bin) {
 void GPService::disconnect()
 {
     if (openconnect->state() != QProcess::NotRunning) {
-        vpnStatus = GPService::VpnDisconnecting;
+        vpnStatus = VpnDisconnecting;
         openconnect->terminate();
     }
 }
@@ -197,7 +197,7 @@ int GPService::status()
 void GPService::onProcessStarted()
 {
     log("Openconnect started successfully, PID=" + QString::number(openconnect->processId()));
-    vpnStatus = GPService::VpnConnecting;
+    vpnStatus = VpnConnecting;
 }
 
 void GPService::onProcessError(QProcess::ProcessError error)
@@ -206,7 +206,7 @@ void GPService::onProcessError(QProcess::ProcessError error)
     // A crash also ends in onProcessFinished, which reports the disconnect: reporting
     // it here too would end a Gateway switch while the new Gateway login runs.
     if (errorEndsProcess(error)) {
-        vpnStatus = GPService::VpnNotConnected;
+        vpnStatus = VpnNotConnected;
         emit disconnected();
     }
 }
@@ -236,32 +236,24 @@ void GPService::onPartialLineTimeout()
 }
 
 // Moves the status along what an openconnect line says about the Tunnel.
-// A lost Tunnel is only reported once it was up, and a recovery only after a loss:
-// the same messages are printed while the Tunnel first comes up.
 void GPService::applyTunnelEvent(const QString &line)
 {
-    switch (tunnelEventFor(line)) {
-    case TunnelEvent::Configured:
-        if (vpnStatus == GPService::VpnConnecting || vpnStatus == GPService::VpnReconnecting) {
-            vpnStatus = GPService::VpnConnected;
-            emit connected();
-        }
-        break;
-    case TunnelEvent::Recovered:
-        if (vpnStatus == GPService::VpnReconnecting) {
+    const TunnelEvent event = tunnelEventFor(line);
+    const TunnelTransition next = tunnelTransition(static_cast<VpnStatus>(vpnStatus), event);
+    vpnStatus = next.status;
+
+    switch (next.signal) {
+    case TunnelSignal::Connected:
+        if (event == TunnelEvent::Recovered) {
             log("The Tunnel is back up.");
-            vpnStatus = GPService::VpnConnected;
-            emit connected();
         }
+        emit connected();
         break;
-    case TunnelEvent::Lost:
-        if (vpnStatus == GPService::VpnConnected) {
-            log("The Tunnel was lost, openconnect is reconnecting.");
-            vpnStatus = GPService::VpnReconnecting;
-            emit reconnecting();
-        }
+    case TunnelSignal::Reconnecting:
+        log("The Tunnel was lost, openconnect is reconnecting.");
+        emit reconnecting();
         break;
-    case TunnelEvent::None:
+    case TunnelSignal::None:
         break;
     }
 }
@@ -277,7 +269,7 @@ void GPService::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus)
     }
     onPartialLineTimeout();
     log("Openconnect process exited with code " + QString::number(exitCode) + " and exit status " + QVariant::fromValue(exitStatus).toString());
-    vpnStatus = GPService::VpnNotConnected;
+    vpnStatus = VpnNotConnected;
     emit disconnected();
 
     if (aboutToQuit) {

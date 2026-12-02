@@ -45,3 +45,27 @@ TunnelEvent tunnelEventFor(const QString &line)
     }
     return TunnelEvent::None;
 }
+
+TunnelTransition tunnelTransition(VpnStatus status, TunnelEvent event)
+{
+    switch (event) {
+    case TunnelEvent::Configured:
+        if (status == VpnConnecting || status == VpnReconnecting) {
+            return {VpnConnected, TunnelSignal::Connected};
+        }
+        break;
+    case TunnelEvent::Recovered:
+        if (status == VpnReconnecting) {
+            return {VpnConnected, TunnelSignal::Connected};
+        }
+        break;
+    case TunnelEvent::Lost:
+        if (status == VpnConnected) {
+            return {VpnReconnecting, TunnelSignal::Reconnecting};
+        }
+        break;
+    case TunnelEvent::None:
+        break;
+    }
+    return {status, TunnelSignal::None};
+}

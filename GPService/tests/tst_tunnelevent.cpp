@@ -8,6 +8,8 @@
 #include "tunnelevent.h"
 
 Q_DECLARE_METATYPE(TunnelEvent)
+Q_DECLARE_METATYPE(VpnStatus)
+Q_DECLARE_METATYPE(TunnelSignal)
 
 class TestTunnelEvent : public QObject
 {
@@ -81,6 +83,69 @@ private slots:
         QFETCH(TunnelEvent, event);
 
         QCOMPARE(tunnelEventFor(line), event);
+    }
+    void transition_data()
+    {
+        QTest::addColumn<VpnStatus>("status");
+        QTest::addColumn<TunnelEvent>("event");
+        QTest::addColumn<VpnStatus>("newStatus");
+        QTest::addColumn<TunnelSignal>("signal");
+
+        const TunnelEvent configured = TunnelEvent::Configured;
+        const TunnelEvent lost = TunnelEvent::Lost;
+        const TunnelEvent recovered = TunnelEvent::Recovered;
+
+        QTest::newRow("Configured while Connecting")
+            << VpnConnecting << configured << VpnConnected << TunnelSignal::Connected;
+        QTest::newRow("Configured while Reconnecting")
+            << VpnReconnecting << configured << VpnConnected << TunnelSignal::Connected;
+        QTest::newRow("Configured while NotConnected")
+            << VpnNotConnected << configured << VpnNotConnected << TunnelSignal::None;
+        QTest::newRow("Configured while Connected")
+            << VpnConnected << configured << VpnConnected << TunnelSignal::None;
+        QTest::newRow("Configured while Disconnecting")
+            << VpnDisconnecting << configured << VpnDisconnecting << TunnelSignal::None;
+
+        QTest::newRow("Lost while Connected")
+            << VpnConnected << lost << VpnReconnecting << TunnelSignal::Reconnecting;
+        QTest::newRow("Lost while Connecting")
+            << VpnConnecting << lost << VpnConnecting << TunnelSignal::None;
+        QTest::newRow("Lost while Disconnecting")
+            << VpnDisconnecting << lost << VpnDisconnecting << TunnelSignal::None;
+        QTest::newRow("Lost while Reconnecting")
+            << VpnReconnecting << lost << VpnReconnecting << TunnelSignal::None;
+        QTest::newRow("Lost while NotConnected")
+            << VpnNotConnected << lost << VpnNotConnected << TunnelSignal::None;
+
+        QTest::newRow("Recovered while Reconnecting")
+            << VpnReconnecting << recovered << VpnConnected << TunnelSignal::Connected;
+        QTest::newRow("Recovered while Connecting")
+            << VpnConnecting << recovered << VpnConnecting << TunnelSignal::None;
+        QTest::newRow("Recovered while Connected")
+            << VpnConnected << recovered << VpnConnected << TunnelSignal::None;
+        QTest::newRow("Recovered while Disconnecting")
+            << VpnDisconnecting << recovered << VpnDisconnecting << TunnelSignal::None;
+        QTest::newRow("Recovered while NotConnected")
+            << VpnNotConnected << recovered << VpnNotConnected << TunnelSignal::None;
+
+        const QList<VpnStatus> all = {VpnNotConnected, VpnConnecting, VpnConnected, VpnDisconnecting, VpnReconnecting};
+        for (VpnStatus status : all) {
+            QTest::newRow(qPrintable(QString("None while status %1").arg(status)))
+                << status << TunnelEvent::None << status << TunnelSignal::None;
+        }
+    }
+
+    void transition()
+    {
+        QFETCH(VpnStatus, status);
+        QFETCH(TunnelEvent, event);
+        QFETCH(VpnStatus, newStatus);
+        QFETCH(TunnelSignal, signal);
+
+        const TunnelTransition result = tunnelTransition(status, event);
+
+        QCOMPARE(result.status, newStatus);
+        QCOMPARE(result.signal, signal);
     }
 };
 
