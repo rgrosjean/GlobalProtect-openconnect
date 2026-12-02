@@ -11,10 +11,12 @@ namespace {
 
 // The drop at 10 s, the old owner gone 50 ms later, as journal entries of a restart show.
 const qint64 droppedAt = 10000;
+const bool quitting = true;
+const bool notQuitting = false;
 
 TunnelDrop restartDrop(ConnectionState stateAtDrop)
 {
-    return afterServiceOwnerLost(watchTunnelDrop(stateAtDrop, droppedAt));
+    return afterServiceOwnerLost(watchTunnelDrop(stateAtDrop, notQuitting, droppedAt));
 }
 
 } // namespace
@@ -39,13 +41,13 @@ private slots:
         QVERIFY(reconnectsAfterServiceRestart(restartDrop(stateAtDrop), ConnectionState::Disconnected, droppedAt + 500));
     }
 
-    // A Disconnect click and Quit leave the window on Disconnecting before the
-    // service is asked to disconnect, a Gateway switch on Switching Gateway.
+    // A Disconnect click leaves the window on Disconnecting before the service is
+    // asked to disconnect, a Gateway switch on Switching Gateway.
     void noReconnectWhenTheDropWasNotAnUpTunnelLost_data()
     {
         QTest::addColumn<ConnectionState>("stateAtDrop");
 
-        QTest::newRow("Disconnect click or Quit") << ConnectionState::Disconnecting;
+        QTest::newRow("Disconnect click") << ConnectionState::Disconnecting;
         QTest::newRow("Gateway switch") << ConnectionState::SwitchingGateway;
         QTest::newRow("Tunnel not up yet") << ConnectionState::Connecting;
         QTest::newRow("no Tunnel") << ConnectionState::Disconnected;
@@ -56,6 +58,20 @@ private slots:
         QFETCH(ConnectionState, stateAtDrop);
 
         QVERIFY(!reconnectsAfterServiceRestart(restartDrop(stateAtDrop), ConnectionState::Disconnected, droppedAt + 500));
+    }
+
+    // Quit leaves the window as it is: the Tunnel was still up when it went down.
+    void noReconnectAfterQuit_data()
+    {
+        reconnectsWhenServiceRestartsUnderTheTunnel_data();
+    }
+
+    void noReconnectAfterQuit()
+    {
+        QFETCH(ConnectionState, stateAtDrop);
+        const TunnelDrop drop = afterServiceOwnerLost(watchTunnelDrop(stateAtDrop, quitting, droppedAt));
+
+        QVERIFY(!reconnectsAfterServiceRestart(drop, ConnectionState::Disconnected, droppedAt + 500));
     }
 
     void reconnectsWhenTheNewOwnerComesAtTheTimeLimit()
@@ -75,7 +91,7 @@ private slots:
     // running: the name never lost its owner, so a later owner change is not this drop's.
     void noReconnectWhenTheServiceKeptItsOwner()
     {
-        const TunnelDrop drop = watchTunnelDrop(ConnectionState::Connected, droppedAt);
+        const TunnelDrop drop = watchTunnelDrop(ConnectionState::Connected, notQuitting, droppedAt);
 
         QVERIFY(!reconnectsAfterServiceRestart(drop, ConnectionState::Disconnected, droppedAt + 500));
     }

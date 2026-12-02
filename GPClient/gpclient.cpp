@@ -753,8 +753,10 @@ void GPClient::reset()
 
 void GPClient::quit()
 {
-    // Like a Disconnect click: the Tunnel going down now is not reconnected.
-    updateConnectionStatus(ConnectionState::Disconnecting);
+    // Neither a drop watched before nor the Tunnel going down now is reconnected
+    // (see watchTunnelDrop).
+    tunnelDrop = {};
+    quitting = true;
     vpn->disconnect();
     QApplication::quit();
 }
@@ -767,7 +769,7 @@ void GPClient::onVPNConnected()
 void GPClient::onVPNDisconnected()
 {
     switchTimeout->stop();
-    tunnelDrop = watchTunnelDrop(state, clock.elapsed());
+    tunnelDrop = watchTunnelDrop(state, quitting, clock.elapsed());
 
     // During a Gateway switch the old Tunnel (the one with a start time) went down:
     // log in to the new Gateway and stay in SwitchingGateway until its Tunnel is up.

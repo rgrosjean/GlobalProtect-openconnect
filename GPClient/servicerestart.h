@@ -19,9 +19,9 @@ struct TunnelDrop {
 };
 
 // The drop to watch when disconnected() arrives in the given state. A Disconnect
-// click, a Gateway switch or Quit has already left Connected and Reconnecting, so
-// only a drop the user did not ask for is watched.
-TunnelDrop watchTunnelDrop(ConnectionState stateAtDrop, qint64 nowMs);
+// click or a Gateway switch has already left Connected and Reconnecting, and Quit
+// sets `quitting`, so only a drop the user did not ask for is watched.
+TunnelDrop watchTunnelDrop(ConnectionState stateAtDrop, bool quitting, qint64 nowMs);
 
 // The watched drop once the service name has lost its owner.
 TunnelDrop afterServiceOwnerLost(const TunnelDrop &drop);

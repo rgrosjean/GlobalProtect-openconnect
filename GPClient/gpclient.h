@@ -112,6 +112,7 @@ private:
     QDBusServiceWatcher *serviceWatcher;
     QElapsedTimer clock;  // monotonic time for tunnelDrop
     TunnelDrop tunnelDrop;
+    bool quitting { false };  // Quit was chosen: the Tunnel going down is not reconnected
     bool serviceHasOwner { false };  // the GPService name has an owner on the system bus
     ConnectStart connectStart { ConnectStart::User };  // who started the current Connect flow
 

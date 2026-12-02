@@ -1,9 +1,9 @@
 #include "servicerestart.h"
 
-TunnelDrop watchTunnelDrop(ConnectionState stateAtDrop, qint64 nowMs)
+TunnelDrop watchTunnelDrop(ConnectionState stateAtDrop, bool quitting, qint64 nowMs)
 {
     const bool tunnelWasUp = stateAtDrop == ConnectionState::Connected || stateAtDrop == ConnectionState::Reconnecting;
-    return { tunnelWasUp, nowMs, false };
+    return { tunnelWasUp && !quitting, nowMs, false };
 }
 
 TunnelDrop afterServiceOwnerLost(const TunnelDrop &drop)
