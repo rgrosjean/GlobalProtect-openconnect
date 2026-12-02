@@ -1,5 +1,9 @@
 #include "connectionview.h"
 
+#include <QtCore/QFile>
+#include <QtGui/QPainter>
+#include <QtSvg/QSvgRenderer>
+
 namespace {
 
 // While work is in progress the button shows the state and cannot be clicked,
@@ -108,15 +112,36 @@ bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar)
     return stateFromVpn == ConnectionState::Disconnecting && waitsSoFar < maxWaits;
 }
 
-QString shieldResource(Shield shield)
+QImage renderShield(Shield shield, const ShieldColours &colours, const QSize &size)
 {
+    QString resource = ":/images/shield_not_connected.svg";
+    QColor body = colours.notConnected;
     switch (shield) {
     case Shield::Connected:
-        return ":/images/shield_connected.svg";
+        resource = ":/images/shield_connected.svg";
+        body = colours.connected;
+        break;
     case Shield::InProgress:
-        return ":/images/shield_in_progress.svg";
+        resource = ":/images/shield_in_progress.svg";
+        body = colours.inProgress;
+        break;
     case Shield::NotConnected:
         break;
     }
-    return ":/images/shield_not_connected.svg";
+
+    // The SVGs are drawn in black (the shield) and white (outline and mark), and
+    // take the flavour's colours here, so one SVG per shield serves both flavours.
+    QFile file(resource);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    QByteArray svg = file.readAll();
+    svg.replace("\"black\"", '"' + body.name().toLatin1() + '"');
+    svg.replace("\"white\"", '"' + colours.mark.name().toLatin1() + '"');
+
+    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    QSvgRenderer(svg).render(&painter);
+    return image;
 }

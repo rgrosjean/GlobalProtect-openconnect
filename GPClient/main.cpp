@@ -6,6 +6,7 @@
 #include <plog/Appenders/ColorConsoleAppender.h>
 #include <plog/Formatters/TxtFormatter.h>
 
+#include "desktoptheme.h"
 #include "privatelog.h"
 #include "singleapplication.h"
 #include "gpclient.h"
@@ -73,7 +74,10 @@ int main(int argc, char *argv[])
     auto *vpn = parser.isSet("json") // yes it leaks, but this is cleared on exit anyway
       ? static_cast<IVpn*>(new VpnJson(nullptr)) // Print to stdout and exit
       : static_cast<IVpn*>(new VpnDbus(nullptr)); // Contact GPService daemon via dbus
-    GPClient w(nullptr, vpn);
+    // Catppuccin Latte or Mocha, following the desktop's light or dark setting.
+    DesktopTheme desktopTheme;
+    GPClient w(nullptr, vpn, desktopTheme.current());
+    QObject::connect(&desktopTheme, &DesktopTheme::changed, &w, &GPClient::applyTheme);
 
     if (positional.size() > 0) {
       w.portal(positional.at(0));

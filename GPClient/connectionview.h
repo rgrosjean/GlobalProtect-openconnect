@@ -3,10 +3,12 @@
 
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtGui/QImage>
 
 #include <optional>
 
 #include "gpgateway.h"
+#include "theme.h"
 
 // Where the client is in its connection lifecycle. The window holds exactly one.
 enum class ConnectionState {
@@ -96,7 +98,8 @@ bool switchTimeoutRestoresPreviousGateway(ConnectionState stateAfterTimeout);
 // not leave the switch running forever. Any other state ends the switch.
 bool switchTimeoutKeepsWaiting(ConnectionState stateFromVpn, int waitsSoFar);
 
-// Qt resource path of the SVG icon drawn for a shield, used by the window and the tray.
-QString shieldResource(Shield shield);
+// The shield drawn in the flavour's colours at the given size, used by the window
+// and the tray. Needs no widget, only Qt GUI and SVG.
+QImage renderShield(Shield shield, const ShieldColours &colours, const QSize &size);
 
 #endif // CONNECTIONVIEW_H

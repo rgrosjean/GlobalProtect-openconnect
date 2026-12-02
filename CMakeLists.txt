@@ -23,7 +23,9 @@ message(STATUS "CMAKE_INSTALL_PREFIX was set to: ${CMAKE_INSTALL_PREFIX}")
 
 configure_file(version.h.in version.h)
 
-find_package(Qt6 REQUIRED COMPONENTS
+# Qt 6.6 for QNativeIpcKey (SingleApplication patch in GPClient/CMakeLists.txt).
+# CI builds on Ubuntu 26.04, the oldest supported release.
+find_package(Qt6 6.6 REQUIRED COMPONENTS
     Core
     Widgets
     Network

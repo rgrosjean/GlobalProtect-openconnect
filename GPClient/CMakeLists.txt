@@ -35,6 +35,8 @@ add_executable(gpclient
     gpclient.cpp
     clientos.cpp
     connectionview.cpp
+    desktoptheme.cpp
+    theme.cpp
     aboutinfo.cpp
     settingsdialog.cpp
     gpclient.ui

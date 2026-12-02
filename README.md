@@ -8,7 +8,7 @@
 > List of modifications:
 > * Switch to Qt6 (kakwa)
 >
-> Modified by Romain Grosjean, starting November 2026:
+> Modified in this fork, starting November 2026:
 > * **CAS Login** (Prisma Access Cloud Authentication Service, e.g. `*.gpcloudservice.com` with a Microsoft login):
 >   the Prelogin advertises CAS support and the embedded browser handles the `globalprotectcallback:` result.
 > * **Client identity** aligned with the official client (Client OS, OS version, client version, stable Host ID).
@@ -36,6 +36,8 @@ A GlobalProtect VPN client (GUI) for Linux based on Openconnect and built with Q
 - Supports switching gateway from the system tray menu manually.
 
 ## Build & Install from source code
+
+The client needs Qt 6.6 or newer. Ubuntu 26.04 or newer is supported; older releases such as Ubuntu 24.04 and Debian 12 ship Qt 6.4 and cannot build it.
 
 Clone this repo with:
 

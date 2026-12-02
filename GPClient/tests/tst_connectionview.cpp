@@ -2,15 +2,15 @@
 // shows (status text, shield, main button, visible view, Tunnel timer), and the
 // Gateway dropdown of the connected view.
 
-#include <QtCore/QDir>
 #include <QtGui/QImage>
-#include <QtGui/QImageReader>
 #include <QtTest/QTest>
 
 #include "connectionview.h"
+#include "theme.h"
 
 Q_DECLARE_METATYPE(ConnectionState)
 Q_DECLARE_METATYPE(Shield)
+Q_DECLARE_METATYPE(ShieldColours)
 Q_DECLARE_METATYPE(VisibleView)
 Q_DECLARE_METATYPE(GatewayPick)
 
@@ -288,47 +288,55 @@ private slots:
         QCOMPARE(switchTimeoutKeepsWaiting(state, waitsSoFar), keepsWaiting);
     }
 
-    // The resource must exist and render, and be the right colour: grey, amber, green.
-    void shieldRendersInItsColour_data()
+    // Each shield renders in each flavour, its body in the flavour's colour for the
+    // state (Catppuccin Green, Yellow, Overlay 1) and its symbol in Base.
+    void shieldRendersInFlavourColour_data()
     {
         QTest::addColumn<Shield>("shield");
-        QTest::addColumn<int>("minHue");
-        QTest::addColumn<int>("maxHue");
-        QTest::addColumn<bool>("grey");
+        QTest::addColumn<ShieldColours>("colours");
+        QTest::addColumn<QColor>("body");
+        QTest::addColumn<QColor>("mark");
 
-        QTest::newRow("not connected") << Shield::NotConnected << 0 << 359 << true;
-        QTest::newRow("in progress") << Shield::InProgress << 25 << 55 << false;
-        QTest::newRow("connected") << Shield::Connected << 100 << 160 << false;
+        const ShieldColours latte = themeFor(Qt::ColorScheme::Light, Qt::white).shields;
+        const ShieldColours mocha = themeFor(Qt::ColorScheme::Dark, Qt::black).shields;
+
+        QTest::newRow("Latte not connected") << Shield::NotConnected << latte << QColor("#8c8fa1") << QColor("#eff1f5");
+        QTest::newRow("Latte in progress") << Shield::InProgress << latte << QColor("#df8e1d") << QColor("#eff1f5");
+        QTest::newRow("Latte connected") << Shield::Connected << latte << QColor("#40a02b") << QColor("#eff1f5");
+        QTest::newRow("Mocha not connected") << Shield::NotConnected << mocha << QColor("#7f849c") << QColor("#1e1e2e");
+        QTest::newRow("Mocha in progress") << Shield::InProgress << mocha << QColor("#f9e2af") << QColor("#1e1e2e");
+        QTest::newRow("Mocha connected") << Shield::Connected << mocha << QColor("#a6e3a1") << QColor("#1e1e2e");
     }
 
-    void shieldRendersInItsColour()
+    void shieldRendersInFlavourColour()
     {
         QFETCH(Shield, shield);
-        QFETCH(int, minHue);
-        QFETCH(int, maxHue);
-        QFETCH(bool, grey);
+        QFETCH(ShieldColours, colours);
+        QFETCH(QColor, body);
+        QFETCH(QColor, mark);
 
-        QImageReader reader(shieldResource(shield));
-        QVERIFY2(reader.canRead(), qPrintable(reader.errorString()));
-        reader.setScaledSize(QSize(128, 128));
-        const QImage image = reader.read();
-        QVERIFY(!image.isNull());
+        const QImage image = renderShield(shield, colours, QSize(128, 128));
+        QCOMPARE(image.size(), QSize(128, 128));
 
-        // Count the opaque pixels that are the shield's body colour (most saturated or,
-        // for grey, least saturated); the symbol inside is white and is skipped.
-        int body = 0;
+        // Count the opaque pixels in the body colour and in the mark colour; edges
+        // are anti-aliased, so only exact matches count.
+        int bodyPixels = 0;
+        int markPixels = 0;
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
                 const QColor c = image.pixelColor(x, y);
-                if (c.alpha() < 250 || c.lightness() > 230) {
+                if (c.alpha() != 255) {
                     continue;
                 }
-                if (grey ? c.saturation() < 40 : (c.saturation() > 120 && c.hue() >= minHue && c.hue() <= maxHue)) {
-                    ++body;
+                if (c.rgb() == body.rgb()) {
+                    ++bodyPixels;
+                } else if (c.rgb() == mark.rgb()) {
+                    ++markPixels;
                 }
             }
         }
-        QVERIFY2(body > 128 * 128 / 4, qPrintable(QString("only %1 body pixels").arg(body)));
+        QVERIFY2(bodyPixels > 128 * 128 / 4, qPrintable(QString("only %1 body pixels").arg(bodyPixels)));
+        QVERIFY2(markPixels > 128 * 128 / 50, qPrintable(QString("only %1 mark pixels").arg(markPixels)));
     }
 };
 

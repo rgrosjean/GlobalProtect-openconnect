@@ -14,12 +14,23 @@ add_executable(tst_connectionview
     tst_connectionview.cpp
     ../connectionview.cpp
     ../gpgateway.cpp
+    ../theme.cpp
     ../resources.qrc
 )
 target_include_directories(tst_connectionview PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
 target_link_libraries(tst_connectionview Qt6::Test Qt6::Core Qt6::Gui Qt6::Svg)
 add_test(NAME tst_connectionview COMMAND tst_connectionview)
 set_tests_properties(tst_connectionview PROPERTIES TIMEOUT 60)
+
+# Tests for the Catppuccin theme: flavour, palette, shield and button colours.
+add_executable(tst_theme
+    tst_theme.cpp
+    ../theme.cpp
+)
+target_include_directories(tst_theme PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_theme Qt6::Test Qt6::Core Qt6::Gui)
+add_test(NAME tst_theme COMMAND tst_theme)
+set_tests_properties(tst_theme PROPERTIES TIMEOUT 60)
 
 # Tests for the About dialog text.
 add_executable(tst_aboutinfo
