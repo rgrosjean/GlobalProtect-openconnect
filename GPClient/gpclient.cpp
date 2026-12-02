@@ -21,6 +21,7 @@
 #include "gatewayauthenticator.h"
 #include "settingsdialog.h"
 #include "gatewayauthenticatorparams.h"
+#include "vpn_dbus.h"
 
 using namespace gpclient::helper;
 
@@ -32,7 +33,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     , theme(theme)
     , tunnelTimer(new QTimer(this))
     , switchTimeout(new QTimer(this))
-    , serviceWatcher(new QDBusServiceWatcher("com.yuezk.qt.GPService", QDBusConnection::systemBus(),
+    , serviceWatcher(new QDBusServiceWatcher(gpServiceName, QDBusConnection::systemBus(),
         QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this))
 {
     ui->setupUi(this);
@@ -58,7 +59,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     connect(serviceWatcher, &QDBusServiceWatcher::serviceUnregistered, this, &GPClient::onServiceOwnerLost);
     connect(serviceWatcher, &QDBusServiceWatcher::serviceRegistered, this, &GPClient::onServiceOwnerGained);
     QDBusConnectionInterface *bus = QDBusConnection::systemBus().interface();
-    serviceHasOwner = bus && bus->isServiceRegistered(serviceWatcher->watchedServices().constFirst()).value();
+    serviceHasOwner = bus && bus->isServiceRegistered(gpServiceName).value();
 
     // Connected view: the Gateway dropdown switches Gateway, the timer refreshes "Active for".
     connect(ui->gatewayInput, &QComboBox::activated, this, &GPClient::onGatewayInputActivated);
