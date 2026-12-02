@@ -55,6 +55,13 @@ void SAMLLoginWindow::closeEvent(QCloseEvent *event)
 
 void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest, const QString preloginUrl)
 {
+    if (!webView) {
+        LOGE << "The SAML login page was closed, cannot log in";
+        failed = true;
+        emit fail("ERR003", "The login page was closed, please try again.");
+        return;
+    }
+
     webView->page()->profile()->cookieStore()->deleteSessionCookies();
 
     if (samlMethod == "POST") {
@@ -169,6 +176,10 @@ void SAMLLoginWindow::checkSamlResult(QString username, QString preloginCookie, 
 
 void SAMLLoginWindow::onLoadFinished()
 {
+     if (!webView) {
+         return;
+     }
+
      LOGI << "Load finished " << webView->page()->url().toString();
      webView->page()->toHtml([this] (const QString &html) { this->handleHtml(html); });
 }
