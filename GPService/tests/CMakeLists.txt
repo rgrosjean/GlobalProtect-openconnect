@@ -1,5 +1,11 @@
-# GPService tests. They need Qt6 Test; without it the tests are skipped with a
+# GPService tests. The C++ tests need Qt6 Test; without it they are skipped with a
 # warning, so the normal build and install keep working.
+
+# Tests for the vpnc-script hook that sends the Tunnel's DNS to systemd-resolved.
+add_test(NAME tst_vpnc_resolved
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tst_vpnc_resolved.sh
+            ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-resolved)
+set_tests_properties(tst_vpnc_resolved PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
 find_package(Qt6 QUIET COMPONENTS Test)
 if (NOT Qt6Test_FOUND)
