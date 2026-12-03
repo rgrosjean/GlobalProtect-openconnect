@@ -9,8 +9,17 @@
 # while the Tunnel stays up. For the GlobalProtect Tunnel (gpd0, see
 # openconnect-args in /etc/gpservice/gp.conf) the DNS servers go to
 # systemd-resolved, on the Tunnel interface, whenever it is running.
+#
+# When the Gateway sends no split DNS domains, vpnc-script gives the Tunnel
+# interface DNS servers but no routing domain. systemd-resolved then asks the
+# LAN's DNS servers as well and takes the first answer, so a VPN host name can
+# resolve to its public address and the traffic bypasses the Tunnel. The routing
+# domain "~." sends every query to the VPN's DNS servers while the Tunnel is up.
 
 if [ "$TUNDEV" = gpd0 ] && [ -x /usr/bin/resolvectl ] && /usr/bin/resolvectl status >/dev/null 2>&1; then
 	MODIFYRESOLVCONF=modify_resolved_manager
 	RESTORERESOLVCONF=restore_resolved_manager
+	if [ -z "$CISCO_SPLIT_DNS" ]; then
+		CISCO_SPLIT_DNS='~.'
+	fi
 fi
