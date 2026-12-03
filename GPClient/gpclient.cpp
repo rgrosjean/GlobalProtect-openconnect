@@ -1,8 +1,12 @@
 #include <QtWidgets/QToolButton>
+#include <QtDBus/QDBusConnection>
+#include <QtDBus/QDBusConnectionInterface>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
 #include <QtGui/QIcon>
 #include <plog/Log.h>
+
+#include <utility>
 
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
@@ -17,6 +21,7 @@
 #include "gatewayauthenticator.h"
 #include "settingsdialog.h"
 #include "gatewayauthenticatorparams.h"
+#include "vpn_dbus.h"
 
 using namespace gpclient::helper;
 
@@ -28,6 +33,8 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     , theme(theme)
     , tunnelTimer(new QTimer(this))
     , switchTimeout(new QTimer(this))
+    , serviceWatcher(new QDBusServiceWatcher(gpServiceName, QDBusConnection::systemBus(),
+        QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this))
 {
     ui->setupUi(this);
 
@@ -48,6 +55,11 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     connect(ov, SIGNAL(reconnecting()), this, SLOT(onVPNReconnecting()));
     connect(ov, SIGNAL(error(QString)), this, SLOT(onVPNError(QString)));
     connect(ov, SIGNAL(logAvailable(QString)), this, SLOT(onVPNLogAvailable(QString)));
+    clock.start();
+    connect(serviceWatcher, &QDBusServiceWatcher::serviceUnregistered, this, &GPClient::onServiceOwnerLost);
+    connect(serviceWatcher, &QDBusServiceWatcher::serviceRegistered, this, &GPClient::onServiceOwnerGained);
+    QDBusConnectionInterface *bus = QDBusConnection::systemBus().interface();
+    serviceHasOwner = bus && bus->isServiceRegistered(gpServiceName).value();
 
     // Connected view: the Gateway dropdown switches Gateway, the timer refreshes "Active for".
     connect(ui->gatewayInput, &QComboBox::activated, this, &GPClient::onGatewayInputActivated);
@@ -459,6 +471,11 @@ void GPClient::switchGateway(const QString &name)
 
 void GPClient::doConnect()
 {
+    connectOrDisconnect(ConnectStart::User);
+}
+
+void GPClient::connectOrDisconnect(ConnectStart start)
+{
     LOGI << "Start connecting...";
 
     const auto portal = this->portal();
@@ -470,6 +487,7 @@ void GPClient::doConnect()
     }
 
     if (state == ConnectionState::Disconnected) {
+        connectStart = start;
         settings::save("portal", portal);
 
         // Login to the previously saved gateway
@@ -633,6 +651,15 @@ void GPClient::onGatewaySuccess(const QString &authCookie)
     LOGI << "Gateway login succeeded, got the cookie " << redact(authCookie);
 
     isQuickConnect = false;
+
+    // A later login (a Gateway switch) is the user's, not this flow's.
+    const ConnectStart start = std::exchange(connectStart, ConnectStart::User);
+    if (!connectCallsService(start, serviceHasOwner)) {
+        LOGW << "GPService stopped during the login of the reconnect after its restart, not connecting the Tunnel.";
+        updateConnectionStatus(ConnectionState::Disconnected);
+        return;
+    }
+
     QList<QString> gatewayAddresses;
     for (GPGateway &gw : allGateways()) {
       gatewayAddresses.push_back(gw.address());
@@ -727,6 +754,10 @@ void GPClient::reset()
 
 void GPClient::quit()
 {
+    // Neither a drop watched before nor the Tunnel going down now is reconnected
+    // (see watchTunnelDrop).
+    tunnelDrop = {};
+    quitting = true;
     vpn->disconnect();
     QApplication::quit();
 }
@@ -739,6 +770,7 @@ void GPClient::onVPNConnected()
 void GPClient::onVPNDisconnected()
 {
     switchTimeout->stop();
+    tunnelDrop = watchTunnelDrop(state, quitting, clock.elapsed());
 
     // During a Gateway switch the old Tunnel (the one with a start time) went down:
     // log in to the new Gateway and stay in SwitchingGateway until its Tunnel is up.
@@ -796,4 +828,24 @@ void GPClient::onVPNError(QString errorMessage)
 void GPClient::onVPNLogAvailable(QString log)
 {
     LOGI << log;
+}
+
+void GPClient::onServiceOwnerLost()
+{
+    serviceHasOwner = false;
+    tunnelDrop = afterServiceOwnerLost(tunnelDrop);
+}
+
+// The reconnect starts only here, once the new service owns the name: the service is
+// DBus-activatable, so a call while the name has no owner (system shutdown, a stopped
+// service) would start it again. onGatewaySuccess checks the owner again after the login.
+void GPClient::onServiceOwnerGained()
+{
+    serviceHasOwner = true;
+    const bool reconnect = reconnectsAfterServiceRestart(tunnelDrop, state, clock.elapsed());
+    tunnelDrop = {};  // one restart gets at most one reconnect
+    if (reconnect) {
+        LOGI << "GPService restarted while the Tunnel was up, reconnecting the Tunnel to the Gateway " << currentGateway().name() << "...";
+        connectOrDisconnect(ConnectStart::ReconnectAfterRestart);
+    }
 }

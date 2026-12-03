@@ -22,6 +22,16 @@ target_link_libraries(tst_connectionview Qt6::Test Qt6::Core Qt6::Gui Qt6::Svg)
 add_test(NAME tst_connectionview COMMAND tst_connectionview)
 set_tests_properties(tst_connectionview PROPERTIES TIMEOUT 60)
 
+# Tests for the reconnect after a gpservice restart.
+add_executable(tst_servicerestart
+    tst_servicerestart.cpp
+    ../servicerestart.cpp
+)
+target_include_directories(tst_servicerestart PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_servicerestart Qt6::Test Qt6::Core)
+add_test(NAME tst_servicerestart COMMAND tst_servicerestart)
+set_tests_properties(tst_servicerestart PROPERTIES TIMEOUT 60)
+
 # Tests for the Catppuccin theme: flavour, palette, shield and button colours.
 add_executable(tst_theme
     tst_theme.cpp

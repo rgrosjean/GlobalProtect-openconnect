@@ -2,7 +2,9 @@
 #define GPCLIENT_H
 
 #include <QtCore/QDateTime>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
+#include <QtDBus/QDBusServiceWatcher>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QSystemTrayIcon>
 #include <QtWidgets/QMenu>
@@ -11,6 +13,7 @@
 
 #include "connectionview.h"
 #include "portalconfigresponse.h"
+#include "servicerestart.h"
 #include "settingsdialog.h"
 #include "vpn.h"
 #include "gatewayauthenticator.h"
@@ -74,6 +77,9 @@ private slots:
     void onVPNError(QString errorMessage);
     void onVPNLogAvailable(QString log);
 
+    void onServiceOwnerLost();
+    void onServiceOwnerGained();
+
 private:
     Ui::GPClient *ui;
     IVpn *vpn;
@@ -101,6 +107,15 @@ private:
     int switchWaits { 0 };  // how often switchTimeout restarted for an old Tunnel still closing
     GPGateway gatewayBeforeSwitch;  // the Gateway of the old Tunnel during a Gateway switch
 
+    // Watches the GPService name on the system bus, so a Tunnel dropped by a service
+    // restart is reconnected once the new service is up (see servicerestart.h).
+    QDBusServiceWatcher *serviceWatcher;
+    QElapsedTimer clock;  // monotonic time for tunnelDrop
+    TunnelDrop tunnelDrop;
+    bool quitting { false };  // Quit was chosen: the Tunnel going down is not reconnected
+    bool serviceHasOwner { false };  // the GPService name has an owner on the system bus
+    ConnectStart connectStart { ConnectStart::User };  // who started the current Connect flow
+
     bool isQuickConnect { false };
     PortalConfigResponse portalConfig;
 
@@ -119,6 +134,7 @@ private:
     void showShield();
     qint64 tunnelSeconds() const;
     void switchGateway(const QString &name);
+    void connectOrDisconnect(ConnectStart start);
     void showView(VisibleView view);
 
     void portalLogin();
