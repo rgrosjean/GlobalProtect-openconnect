@@ -90,6 +90,7 @@ install(FILES "gp.conf" DESTINATION /etc/gpservice)
 install(FILES "networkmanager/90-gpservice.conf" DESTINATION lib/NetworkManager/conf.d)
 install(FILES "vpnc/gpservice-resolved" DESTINATION /etc/vpnc/connect.d)
 install(FILES "vpnc/gpservice-resolved" DESTINATION /etc/vpnc/disconnect.d)
+install(FILES "vpnc/gpservice-routes" DESTINATION /etc/vpnc/disconnect.d)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/systemd/gpservice.service" DESTINATION lib/systemd/system)
 
 if (BUILD_TESTING)

@@ -1,0 +1,23 @@
+# Installed by GlobalProtect-openconnect. vpnc-script sources this hook on
+# disconnect, before it removes the Tunnel's routes.
+#
+# On connect vpnc-script adds a host route to the Gateway through every route that
+# covers its address, for example one through the LAN and one through another VPN
+# (GoodAccess sends 0.0.0.0/1 and 128.0.0.0/1 through tun0). On disconnect it
+# deletes only one of them, and the others stay behind. At the next connect a
+# leftover route sends the login and the ESP handshake one way, then the new route
+# with a lower metric sends the Tunnel another: the Gateway sees the session move
+# to another address, stops answering ESP after about 20 seconds and refuses the
+# HTTPS fallback. For the GlobalProtect Tunnel (gpd0) every host route to the
+# Gateway is deleted.
+
+if [ "$TUNDEV" = gpd0 ] && [ -n "$IPROUTE" ]; then
+    del_vpngateway_route() {
+        # Each call deletes one route; the bound only guards against a looping "ip".
+        for gpservice_route in 1 2 3 4 5 6 7 8 9 10; do
+            $IPROUTE route $route_syntax_del "$VPNGATEWAY" 2>/dev/null || break
+        done
+        unset gpservice_route
+        $IPROUTE route flush cache 2>/dev/null
+    }
+fi
