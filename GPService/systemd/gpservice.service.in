@@ -6,6 +6,10 @@ Environment="LANG=en_US.utf8"
 Type=dbus
 BusName=com.yuezk.qt.GPService
 ExecStart=@CMAKE_INSTALL_PREFIX@/bin/gpservice
+# SIGTERM to gpservice only: it stops openconnect with SIGHUP, which keeps the
+# Gateway session, and exits once openconnect has. With the default
+# control-group, openconnect also gets SIGTERM and logs out of the Gateway.
+KillMode=mixed
 
 [Install]
 WantedBy=multi-user.target
