@@ -1,6 +1,6 @@
 #!/bin/bash -e
 # Check the lines a branch adds against .editorconfig: indentation with spaces in
-# multiples of 4 (tabs in shell scripts) and no trailing whitespace. Only added
+# multiples of 4 and no trailing whitespace. Only added
 # lines are checked, since existing code keeps its own formatting.
 #
 # Usage: ./scripts/check-whitespace.sh [base]   (default base: origin/main)
@@ -24,8 +24,6 @@ awk '
         problem = ""
         if (text ~ /[ \t]+$/) {
             problem = "trailing whitespace"
-        } else if (file ~ /\.sh$/) {
-            # shell scripts indent with tabs (see .editorconfig)
         } else if (text ~ /^ *\t/) {
             problem = "tab in indentation"
         } else if (match(text, /^ +/) && RLENGTH % 4 != 0) {
