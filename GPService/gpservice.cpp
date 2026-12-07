@@ -54,7 +54,9 @@ QString GPService::findBinary()
     return nullptr;
 }
 
-QString GPService::extraOpenconnectArgs(const QString &gateway)
+// Reads a key of /etc/gpservice/gp.conf from the gateway's section, falling back
+// to the [*] section.
+QString GPService::gatewaySetting(const QString &gateway, const char *key)
 {
     INIReader reader("/etc/gpservice/gp.conf");
 
@@ -62,10 +64,10 @@ QString GPService::extraOpenconnectArgs(const QString &gateway)
         return "";
     }
 
-    std::string defaultArgs = reader.Get("*", "openconnect-args", "");
-    std::string extraArgs = reader.Get(gateway.toStdString(), "openconnect-args", defaultArgs);
+    std::string defaultValue = reader.Get("*", key, "");
+    std::string value = reader.Get(gateway.toStdString(), key, defaultValue);
 
-    return QString::fromStdString(extraArgs);
+    return QString::fromStdString(value);
 }
 
 /* Port from https://github.com/qt/qtbase/blob/11d1dcc6e263c5059f34b44d531c9ccdf7c0b1d6/src/corelib/io/qprocess.cpp#L2115 */
@@ -137,8 +139,16 @@ void GPService::connect(QString server, QString username, QString passwd)
         return;
     }
 
-    const QString extraArgs = extraOpenconnectArgs(server);
+    const QString extraArgs = gatewaySetting(server, "openconnect-args");
     log(QString("Got extra OpenConnect args for server: %1, %2").arg(server, extraArgs.isEmpty() ? "<empty>" : extraArgs));
+
+    // The vpnc-script hook gpservice-resolved sends queries for these domains to
+    // the VPN's DNS servers, even when another VPN claims every other query.
+    const QString dnsDomains = gatewaySetting(server, "dns-domains");
+    log(QString("Got DNS domains for server: %1, %2").arg(server, dnsDomains.isEmpty() ? "<empty>" : dnsDomains));
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert("GPSERVICE_DNS_DOMAINS", dnsDomains);
+    openconnect->setProcessEnvironment(env);
 
     QStringList args;
     args << QCoreApplication::arguments().mid(1)

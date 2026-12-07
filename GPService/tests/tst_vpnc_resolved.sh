@@ -14,13 +14,14 @@ fi
 
 failures=0
 
-# Sources the hook in a subshell with the given TUNDEV and CISCO_SPLIT_DNS and
-# prints the resulting "MODIFYRESOLVCONF|CISCO_SPLIT_DNS".
+# Sources the hook in a subshell with the given TUNDEV, CISCO_SPLIT_DNS and
+# GPSERVICE_DNS_DOMAINS and prints the resulting "MODIFYRESOLVCONF|CISCO_SPLIT_DNS".
 run_hook() {
 	(
 		MODIFYRESOLVCONF=modify_resolvconf_generic
 		TUNDEV=$1
 		CISCO_SPLIT_DNS=$2
+		GPSERVICE_DNS_DOMAINS=$3
 		. "$hook"
 		echo "$MODIFYRESOLVCONF|$CISCO_SPLIT_DNS"
 	)
@@ -42,5 +43,11 @@ expect "split DNS domains from the Gateway are kept" \
 	"modify_resolved_manager|corp.example,lab.example" "$(run_hook gpd0 corp.example,lab.example)"
 expect "another interface is left alone" \
 	"modify_resolvconf_generic|" "$(run_hook tun1 '')"
+expect "configured DNS domains become routing domains next to ~." \
+	"modify_resolved_manager|~.,~corp.example,~lab.example" "$(run_hook gpd0 '' 'corp.example, ~lab.example')"
+expect "configured DNS domains are added to the Gateway's" \
+	"modify_resolved_manager|gw.example,~corp.example" "$(run_hook gpd0 gw.example corp.example)"
+expect "configured DNS domains leave another interface alone" \
+	"modify_resolvconf_generic|" "$(run_hook tun1 '' corp.example)"
 
 [ "$failures" -eq 0 ]
