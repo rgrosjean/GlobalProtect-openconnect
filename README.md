@@ -17,6 +17,8 @@
 > * **Persistent login profile**: the identity provider remembers your account between runs. `gpclient --reset` clears it.
 > * **TLS certificate verification** of the Portal and Gateways against the system trust store, which used to be disabled.
 >   For a Portal with a self-signed certificate, see [Self-signed Portal certificates](#self-signed-portal-certificates).
+> * **Disconnect keeps the Gateway session**, so the next Connect usually needs no login and no 2FA code.
+>   **Sign Out** ends it. See [Disconnect and Sign Out](#disconnect-and-sign-out).
 > * Credentials (cookies, tokens, passwords) are redacted from the logs.
 > * Build fixes for Ubuntu 26.04 (Qt 6.10, CMake 3.31) and automated tests for the request helper (`./scripts/test.sh`).
 
@@ -95,6 +97,26 @@ The build also compiles the tests when Qt6 Test and the `openssl` command are av
 ## Run
 
 Once the software is installed, you can run `gpclient` to start the UI.
+
+## Disconnect and Sign Out
+
+After a login, the Gateway issues a Gateway Auth Cookie, which opens the Tunnel.
+Disconnect ends the Tunnel and keeps the Gateway session: so do Quit, switching Gateway, and a restart of GPService or of the machine.
+The next Connect to that Gateway reuses the Gateway Auth Cookie and usually needs no login and no 2FA code.
+You usually see the login window again only once the Gateway has ended the Gateway session: when its lifetime runs out (for example 30 days), after its idle timeout without a Tunnel (for example 180 minutes), or when an administrator revokes it.
+Both limits are in `~/.cache/gpclient/gpclient.log` each time a Tunnel opens (`Idle timeout is ...`, `Session authentication will expire at ...`).
+After an update, Disconnect keeps the Gateway session only once GPService has restarted (see [Install the Debian package](#install-the-debian-package-ubuntu-2604-or-newer-amd64)).
+
+Sign Out, in the tray menu and the window's menu, logs out of the Gateway, ending the Tunnel if one is up, and deletes the saved Gateway Auth Cookies.
+It deletes them even when no Gateway can be reached.
+If the keychain fails to delete one, the log says so and Sign Out stays enabled to try again.
+The next Connect needs a login.
+`gpclient --reset` and Reset also Sign Out.
+Sign Out leaves the identity provider's own login (for example Microsoft) remembered; Reset clears that too.
+
+The client keeps one Gateway Auth Cookie per Gateway in the system keychain, never in the settings file or the log.
+Anyone who can read your keychain can open a Tunnel with it until the Gateway session ends.
+On a shared or lent machine, use Sign Out when you are done.
 
 ## Self-signed Portal certificates
 
