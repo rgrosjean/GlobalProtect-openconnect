@@ -1,0 +1,30 @@
+Source: globalprotect-openconnect-qt
+Section: net
+Priority: optional
+Maintainer: Romain Grosjean <39985706+rgrosjean@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.10),
+               git,
+               ca-certificates,
+               qt6-base-dev (>= 6.6),
+               qt6-websockets-dev,
+               qt6-webengine-dev,
+               qt6-svg-dev,
+               qtkeychain-qt6-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/rgrosjean/GlobalProtect-openconnect
+Rules-Requires-Root: no
+
+Package: globalprotect-openconnect-qt
+Architecture: amd64
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         openconnect,
+         qt6-svg-plugins
+Recommends: systemd-resolved
+Conflicts: globalprotect-openconnect
+Replaces: globalprotect-openconnect
+Description: GlobalProtect VPN client (Qt GUI) based on OpenConnect
+ A Qt client for GlobalProtect VPNs. gpclient logs in to the Portal and
+ Gateway, including SAML logins in an embedded browser; the gpservice system
+ service starts openconnect to bring the Tunnel up.
