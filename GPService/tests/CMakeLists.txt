@@ -54,3 +54,13 @@ target_include_directories(tst_processerror PRIVATE ${CMAKE_SOURCE_DIR}/GPServic
 target_link_libraries(tst_processerror Qt6::Test Qt6::Core)
 add_test(NAME tst_processerror COMMAND tst_processerror)
 set_tests_properties(tst_processerror PROPERTIES TIMEOUT 60)
+
+# Tests which signal stops openconnect for Disconnect, Sign Out and a service stop.
+add_executable(tst_stopmode
+    tst_stopmode.cpp
+    ../stopmode.cpp
+)
+target_include_directories(tst_stopmode PRIVATE ${CMAKE_SOURCE_DIR}/GPService)
+target_link_libraries(tst_stopmode Qt6::Test Qt6::Core)
+add_test(NAME tst_stopmode COMMAND tst_stopmode)
+set_tests_properties(tst_stopmode PROPERTIES TIMEOUT 60)

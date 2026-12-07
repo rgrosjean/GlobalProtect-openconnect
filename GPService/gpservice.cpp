@@ -5,6 +5,11 @@
 #include <QtCore/QRegularExpressionMatch>
 #include <QtDBus/QtDBus>
 
+#include <cerrno>
+#include <csignal>
+#include <cstring>
+#include <sys/types.h>
+
 #include "INIReader.h"
 #include "gpservice.h"
 #include "gpserviceadaptor.h"
@@ -111,13 +116,15 @@ QStringList GPService::splitCommand(const QString &command)
     return args;
 }
 
+// gpservice got SIGTERM, SIGINT, SIGQUIT or SIGHUP: an upgrade, a restart or a
+// shutdown. The Tunnel ends and the Gateway session stays alive for the next one.
 void GPService::quit()
 {
     if (openconnect->state() == QProcess::NotRunning) {
         exit(0);
     } else {
         aboutToQuit = true;
-        openconnect->terminate();
+        stopOpenconnect(StopRequest::ServiceStop);
     }
 }
 
@@ -193,9 +200,43 @@ bool GPService::isValidVersion(QString &bin) {
 
 void GPService::disconnect()
 {
-    if (openconnect->state() != QProcess::NotRunning) {
-        vpnStatus = VpnDisconnecting;
-        openconnect->terminate();
+    stopOpenconnect(StopRequest::Disconnect);
+}
+
+// With no Tunnel up there is nothing for openconnect to log out of: the client
+// logs out of the Gateways itself.
+void GPService::signOut()
+{
+    stopOpenconnect(StopRequest::SignOut);
+}
+
+// Sends openconnect the stop signal for the request, once per process: openconnect
+// acts on the first stop signal only, so a Sign Out while a Disconnect is under way
+// can no longer log out. QProcess::terminate() only sends SIGTERM, hence kill().
+void GPService::stopOpenconnect(StopRequest request)
+{
+    if (openconnect->state() == QProcess::NotRunning) {
+        return;
+    }
+    if (vpnStatus == VpnDisconnecting) {
+        log("openconnect is already stopping, the new stop request is ignored.");
+        return;
+    }
+
+    const pid_t pid = static_cast<pid_t>(openconnect->processId());
+    if (pid <= 0) {
+        // kill() with 0 or -1 would signal gpservice's own process group, or every process.
+        log("Cannot stop openconnect: no process ID yet.");
+        return;
+    }
+
+    vpnStatus = VpnDisconnecting;
+    const int signal = openconnectStopSignal(request);
+    log(request == StopRequest::SignOut
+        ? "Stopping openconnect with SIGTERM: it logs out of the Gateway."
+        : "Stopping openconnect with SIGHUP: the Gateway session stays alive.");
+    if (::kill(pid, signal) != 0) {
+        log(QString("Could not signal openconnect: %1").arg(strerror(errno)));
     }
 }
 

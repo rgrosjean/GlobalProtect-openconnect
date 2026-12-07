@@ -6,6 +6,7 @@
 #include <QtCore/QTimer>
 
 #include "openconnectoutput.h"
+#include "stopmode.h"
 #include "tunnelevent.h"
 
 static QList<QString> binaryPaths = QList<QString>() <<
@@ -35,7 +36,8 @@ signals:
 
 public slots:
     void connect(QString server, QString username, QString passwd);
-    void disconnect();
+    void disconnect();  // ends the Tunnel and keeps the Gateway session
+    void signOut();     // ends the Tunnel and logs out of the Gateway; nothing when no Tunnel is up
     int status();
 
 private slots:
@@ -53,6 +55,7 @@ private:
     VpnStatus vpnStatus = VpnNotConnected;
 
     void log(QString msg);
+    void stopOpenconnect(StopRequest request);
     void applyTunnelEvent(const QString &line);
     bool isValidVersion(QString &bin);
     static QString findBinary();

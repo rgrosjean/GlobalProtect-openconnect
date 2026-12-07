@@ -37,6 +37,8 @@ add_executable(gpservice
     openconnectoutput.cpp
     processerror.h
     processerror.cpp
+    stopmode.h
+    stopmode.cpp
     main.cpp
     ${gpservice_GENERATED_SOURCES}
 )
