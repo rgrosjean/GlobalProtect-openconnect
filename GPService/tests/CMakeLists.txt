@@ -39,6 +39,12 @@ target_link_libraries(tst_openconnectoutput Qt6::Test Qt6::Core)
 add_test(NAME tst_openconnectoutput COMMAND tst_openconnectoutput)
 set_tests_properties(tst_openconnectoutput PROPERTIES TIMEOUT 60)
 
+# Tests that gp.conf sections named after long Gateway addresses are read.
+add_executable(tst_inireader tst_inireader.cpp)
+target_link_libraries(tst_inireader Qt6::Test Qt6::Core inih)
+add_test(NAME tst_inireader COMMAND tst_inireader)
+set_tests_properties(tst_inireader PROPERTIES TIMEOUT 60)
+
 # Tests that one openconnect process is reported as disconnected exactly once.
 add_executable(tst_processerror
     tst_processerror.cpp
