@@ -56,7 +56,7 @@ private:
     void applyTunnelEvent(const QString &line);
     bool isValidVersion(QString &bin);
     static QString findBinary();
-    static QString extraOpenconnectArgs(const QString &gateway);
+    static QString gatewaySetting(const QString &gateway, const char *key);
     static QStringList splitCommand(const QString &command);
 };
 

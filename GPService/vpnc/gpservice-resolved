@@ -15,6 +15,14 @@
 # LAN's DNS servers as well and takes the first answer, so a VPN host name can
 # resolve to its public address and the traffic bypasses the Tunnel. The routing
 # domain "~." sends every query to the VPN's DNS servers while the Tunnel is up.
+#
+# Another VPN can take "~." for itself and remove it from gpd0 (GoodAccess does
+# while it is connected); the VPN's host names then resolve through that VPN, to
+# their public addresses. GPService passes the dns-domains setting of
+# /etc/gpservice/gp.conf in GPSERVICE_DNS_DOMAINS, comma or space separated. Each
+# domain becomes a routing domain on gpd0, and systemd-resolved sends a query to
+# the link whose routing domain matches it most closely, so names in these
+# domains always resolve through the Tunnel.
 
 if [ "$TUNDEV" = gpd0 ] && [ -x /usr/bin/resolvectl ] && /usr/bin/resolvectl status >/dev/null 2>&1; then
 	MODIFYRESOLVCONF=modify_resolved_manager
@@ -22,4 +30,8 @@ if [ "$TUNDEV" = gpd0 ] && [ -x /usr/bin/resolvectl ] && /usr/bin/resolvectl sta
 	if [ -z "$CISCO_SPLIT_DNS" ]; then
 		CISCO_SPLIT_DNS='~.'
 	fi
+	for gpservice_domain in $(echo "$GPSERVICE_DNS_DOMAINS" | tr ',' ' '); do
+		CISCO_SPLIT_DNS="$CISCO_SPLIT_DNS,~${gpservice_domain#\~}"
+	done
+	unset gpservice_domain
 fi

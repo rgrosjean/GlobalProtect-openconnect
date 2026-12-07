@@ -116,6 +116,27 @@ Remove the line to turn verification back on.
 
 See [Configuration](https://github.com/yuezk/GlobalProtect-openconnect/wiki/Configuration)
 
+## Using another VPN at the same time
+
+When the Gateway names no DNS domains, the client sends every DNS query to the VPN's DNS servers.
+Another VPN that does the same, such as GoodAccess, can take that over while it is connected.
+The VPN's host names then resolve to their public addresses: web pages may still open, while SSH or Git connections time out.
+
+List the VPN's domains in `/etc/gpservice/gp.conf`, under the section of each Gateway you connect to.
+Names in these domains always resolve through this VPN, whichever VPN connects first:
+
+```ini
+[gateway1.company.com]
+dns-domains=company.com
+
+[gateway2.company.com]
+dns-domains=company.com, company.internal
+```
+
+Each section is named after a Gateway address, the one in brackets in the client's Switch Gateway menu.
+Put `dns-domains` under `[*]` instead to apply it to every VPN this client connects to.
+Reconnect for the change to apply, then check it with `resolvectl domain gpd0`, which lists each domain as `~company.com`.
+
 ## Display the system tray icon on Gnome 40
 
 Install the [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) extension and you will see the system try icon (Restart the system after the installation).
