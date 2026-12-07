@@ -11,6 +11,8 @@ override_dh_auto_configure:
 override_dh_auto_test:
 
 # GPService runs openconnect: restarting it on upgrade would drop the user's
-# Tunnel. The new version takes over at the next service restart or reboot.
+# Tunnel. --no-stop-on-upgrade alone still restarts it after the upgrade;
+# --no-restart-after-upgrade leaves it running. The new version takes over at the
+# next service restart or reboot.
 override_dh_installsystemd:
-	dh_installsystemd --no-stop-on-upgrade
+	dh_installsystemd --no-restart-after-upgrade
