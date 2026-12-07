@@ -19,6 +19,8 @@ void VpnJson::connect(const QString &preferredServer, const QList<QString> &serv
 
 void VpnJson::disconnect() { /* nop */ }
 
+bool VpnJson::signOut() { return true; /* nop */ }
+
 int VpnJson::status() {
     return 0; // not connected
 }

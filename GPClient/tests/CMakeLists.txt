@@ -42,6 +42,16 @@ target_link_libraries(tst_savedcookie Qt6::Test Qt6::Core)
 add_test(NAME tst_savedcookie COMMAND tst_savedcookie)
 set_tests_properties(tst_savedcookie PROPERTIES TIMEOUT 60)
 
+# Tests for Sign Out: what it does with and without a Tunnel up, and when it is enabled.
+add_executable(tst_signout
+    tst_signout.cpp
+    ../signout.cpp
+)
+target_include_directories(tst_signout PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_signout Qt6::Test Qt6::Core)
+add_test(NAME tst_signout COMMAND tst_signout)
+set_tests_properties(tst_signout PROPERTIES TIMEOUT 60)
+
 # Tests for the Catppuccin theme: flavour, palette, shield and button colours.
 add_executable(tst_theme
     tst_theme.cpp

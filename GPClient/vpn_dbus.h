@@ -26,6 +26,7 @@ public:
 
   void connect(const QString &preferredServer, const QList<QString> &servers, const QString &username, const QString &passwd);
   void disconnect();
+  bool signOut();
   int status();
 
 signals: // SIGNALS

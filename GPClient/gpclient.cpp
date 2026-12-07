@@ -1,6 +1,7 @@
 #include <QtWidgets/QToolButton>
 #include <QtDBus/QDBusConnection>
 #include <QtDBus/QDBusConnectionInterface>
+#include <QtNetwork/QNetworkReply>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
 #include <QtGui/QIcon>
@@ -73,6 +74,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     initSystemTrayIcon();
     setupActionsMenu();
     applyTheme(theme);
+    recordCookieGatewaysOnce();
     initVpnStatus();
 
     // Centre once the height follows the visible view.
@@ -85,6 +87,10 @@ void GPClient::setupSettings()
 }
 
 namespace {
+
+// The settings key listing the Gateway addresses with a Gateway Auth Cookie saved in
+// the keychain, which cannot list its own keys. Addresses only, never a cookie.
+const QString cookieGatewaysKey = QStringLiteral("gateway-auth-cookie-gateways");
 
 // Three dots drawn in the given colour: the "..." glyph is missing from many fonts.
 QIcon ellipsisIcon(const QColor &colour)
@@ -118,6 +124,7 @@ void GPClient::setupActionsMenu()
     actionsMenu = new QMenu(this);
     actionsMenu->addAction("Settings", this, &GPClient::openSettings);
     actionsMenu->addMenu(gatewaySwitchMenu);
+    signOutMenuAction = actionsMenu->addAction("Sign Out", this, &GPClient::signOut);
     resetMenuAction = actionsMenu->addAction("Reset", this, &GPClient::reset);
     actionsMenu->addAction("About", this, &GPClient::showAbout);
     actionsMenu->addAction("Quit", this, &GPClient::quit);
@@ -192,6 +199,7 @@ void GPClient::initSystemTrayIcon()
     connectAction = contextMenu->addAction(QIcon::fromTheme("preferences-system-network"), "Connect", this, &GPClient::doConnect);
     contextMenu->addMenu(gatewaySwitchMenu);
     contextMenu->addSeparator();
+    signOutAction = contextMenu->addAction(QIcon::fromTheme("system-log-out"), "Sign Out", this, &GPClient::signOut);
     clearAction = contextMenu->addAction(QIcon::fromTheme("edit-clear"), "Reset", this, &GPClient::reset);
     quitAction = contextMenu->addAction(QIcon::fromTheme("application-exit"), "Quit", this, &GPClient::quit);
 
@@ -308,6 +316,17 @@ void GPClient::updateConnectionStatus(ConnectionState newState)
     gatewaySwitchMenu->setEnabled(gatewayPickFor(state) != GatewayPick::Ignore);
     clearAction->setEnabled(idle);
     resetMenuAction->setEnabled(idle);
+    updateSignOutActions();
+}
+
+// A Gateway is recorded once its cookie is saved; a delete that fails keeps it, so
+// Sign Out stays enabled to try again.
+void GPClient::updateSignOutActions()
+{
+    const bool cookieSaved = !settings::get(cookieGatewaysKey).toStringList().isEmpty();
+    const bool enabled = signOutEnabled(state, cookieSaved);
+    signOutAction->setEnabled(enabled);
+    signOutMenuAction->setEnabled(enabled);
 }
 
 // The shield for the state, in the theme's colours, in the window and in the tray.
@@ -664,6 +683,7 @@ bool GPClient::openTunnelWithSavedCookie()
     }
 
     LOGI << "Opening the Tunnel to the Gateway " << address << " with its saved Gateway Auth Cookie " << redact(saved);
+    rememberCookieGateway(address);  // also for a cookie saved before Gateways were recorded
     openTunnel(saved, true);
     return true;
 }
@@ -705,7 +725,9 @@ void GPClient::onGatewaySuccess(const QString &authCookie)
     isQuickConnect = false;
 
     const QString address = currentGateway().address();
-    if (!settings::secureSave(savedCookieKey(address), authCookie)) {
+    if (settings::secureSave(savedCookieKey(address), authCookie)) {
+        rememberCookieGateway(address);
+    } else {
         LOGW << "Could not save the Gateway Auth Cookie of the Gateway " << address << " in the keychain, the next Connect logs in again.";
     }
 
@@ -811,11 +833,154 @@ void GPClient::setCurrentGateway(const GPGateway gateway)
     populateGateways();
 }
 
+namespace {
+
+QStringList recordedCookieGateways()
+{
+    return settings::get(cookieGatewaysKey).toStringList();
+}
+
+} // namespace
+
+// Before Gateways were recorded, a cookie was saved for a Gateway of the Portal: the
+// first start records those Gateways, without a keychain read (which can ask to unlock
+// the keychain), so Sign Out is enabled for such a cookie.
+void GPClient::recordCookieGatewaysOnce()
+{
+    if (settings::get(cookieGatewaysKey).isValid()) {
+        return;
+    }
+    QStringList addresses;
+    for (const GPGateway &g : allGateways()) {
+        if (!g.address().isEmpty()) {
+            addresses << g.address();
+        }
+    }
+    settings::save(cookieGatewaysKey, addresses);
+}
+
+// The Gateways that may have a saved cookie: the recorded ones, and the current
+// Portal's Gateways for a cookie saved before the record existed.
+QStringList GPClient::cookieGateways() const
+{
+    QStringList addresses = recordedCookieGateways();
+    for (const GPGateway &g : allGateways()) {
+        if (!g.address().isEmpty() && !addresses.contains(g.address())) {
+            addresses << g.address();
+        }
+    }
+    return addresses;
+}
+
+void GPClient::rememberCookieGateway(const QString &address)
+{
+    QStringList addresses = recordedCookieGateways();
+    if (!addresses.contains(address)) {
+        addresses << address;
+        settings::save(cookieGatewaysKey, addresses);
+        updateSignOutActions();
+    }
+}
+
+void GPClient::forgetCookieGateways(const QStringList &forgotten)
+{
+    QStringList addresses = recordedCookieGateways();
+    for (const QString &address : forgotten) {
+        addresses.removeAll(address);
+    }
+    settings::save(cookieGatewaysKey, addresses);
+    updateSignOutActions();
+}
+
+// Ends the Gateway session and leaves no usable Gateway Auth Cookie on the machine
+// (see signout.h). The embedded browser's cookies stay: Reset clears those.
+void GPClient::signOut()
+{
+    const SignOutStep step = signOutStepFor(state);
+    switch (step) {
+    case SignOutStep::Ignore:
+        LOGI << "Busy, ignoring the Sign Out.";
+        return;
+    case SignOutStep::WaitForTunnelEnd:
+        // gpservice ignores signOut() during a Disconnect: openconnect already got the
+        // signal that keeps the session.
+        LOGI << "Sign Out during a Disconnect, logging out once the Tunnel is down...";
+        signOutAfterTunnelEnd = cookieGateways();
+        return;
+    case SignOutStep::StopTunnelAndLogOut:
+        LOGI << "Signing out: stopping the Tunnel, openconnect logs out of the Gateway...";
+        updateConnectionStatus(ConnectionState::Disconnecting);
+        break;
+    case SignOutStep::PostLogout:
+        LOGI << "Signing out of the Gateways with a saved Gateway Auth Cookie...";
+        break;
+    }
+    runSignOutStep(step, cookieGateways());
+}
+
+// A Sign Out waiting for the Tunnel end runs now: the Tunnel is down, or will be
+// without the client hearing of it (Quit, gpservice gone).
+void GPClient::signOutNowIfWaiting()
+{
+    if (const std::optional<QStringList> gateways = std::exchange(signOutAfterTunnelEnd, std::nullopt)) {
+        runSignOutStep(SignOutStep::PostLogout, *gateways);
+    }
+}
+
+void GPClient::runSignOutStep(SignOutStep step, const QStringList &gateways)
+{
+    const SignOutCalls calls {
+        .signOut = [this] { return vpn->signOut(); },
+        .disconnect = [this] {
+            LOGW << "Disconnecting instead of signOut(); an old GPService logs out on disconnect().";
+            vpn->disconnect();
+        },
+        .savedCookie = [](const QString &address) {
+            QString cookie;
+            settings::secureGet(savedCookieKey(address), cookie);
+            return cookie;
+        },
+        .postLogout = [](const QString &address, const QString &cookie) {
+            // openconnect 9.12 (gpst_bye) posts the cookie as it is: authcookie,
+            // portal, user, domain and computer all have to match the login.
+            LOGI << "Posting logout.esp to the Gateway " << address << "...";
+            auto *reply = createRequest("https://" + address + "/ssl-vpn/logout.esp", cookie.toUtf8());
+            QObject::connect(reply, &QNetworkReply::finished, reply, [reply, address] {
+                if (reply->error()) {
+                    LOGW << "The logout from the Gateway " << address << " failed: " << reply->errorString() << ". Its Gateway Auth Cookie is deleted anyway.";
+                } else if (!reply->readAll().contains("status=\"success\"")) {
+                    LOGW << "The Gateway " << address << " did not confirm the logout. Its Gateway Auth Cookie is deleted anyway.";
+                } else {
+                    LOGI << "Logged out of the Gateway " << address << ".";
+                }
+                reply->deleteLater();
+            });
+        },
+        .deleteCookie = [](const QString &address) { return settings::secureDelete(savedCookieKey(address)); },
+    };
+
+    const QStringList notDeleted = runSignOut(step, gateways, calls);
+    for (const QString &address : notDeleted) {
+        LOGW << "Could not delete the Gateway Auth Cookie of the Gateway " << address << " from the keychain.";
+    }
+    QStringList deleted = gateways;
+    for (const QString &address : notDeleted) {
+        deleted.removeAll(address);
+    }
+    forgetCookieGateways(deleted);
+}
+
+// Signs out first, so Reset leaves no usable Gateway Auth Cookie behind. A cookie the
+// keychain failed to delete stays recorded, so Sign Out can try it again.
 void GPClient::reset()
 {
+    signOut();
+    const QStringList stillSaved = recordedCookieGateways();
     settings::clear();
+    settings::save(cookieGatewaysKey, stillSaved);
     populateGateways();
     ui->portalInput->clear();
+    updateSignOutActions();
 }
 
 void GPClient::quit()
@@ -824,6 +989,7 @@ void GPClient::quit()
     // (see watchTunnelDrop).
     tunnelDrop = {};
     quitting = true;
+    signOutNowIfWaiting();
     vpn->disconnect();
     QApplication::quit();
 }
@@ -846,9 +1012,20 @@ void GPClient::onVPNDisconnected()
     const AfterTunnelEnd afterEnd = afterTunnelEnded(run, quitting);
     if (afterEnd != AfterTunnelEnd::KeepCookie) {
         LOGI << "The Gateway " << run.gatewayAddress << " rejected the Gateway Auth Cookie, deleting it.";
-        if (!settings::secureDelete(savedCookieKey(run.gatewayAddress))) {
+        if (settings::secureDelete(savedCookieKey(run.gatewayAddress))) {
+            forgetCookieGateways({ run.gatewayAddress });
+        } else {
             LOGW << "Could not delete the Gateway Auth Cookie of the Gateway " << run.gatewayAddress << " from the keychain.";
         }
+    }
+
+    // A Sign Out asked for during the Disconnect: the Tunnel is down, log out now. The
+    // window stays Disconnecting meanwhile, so a Connect cannot save a cookie the
+    // keychain calls then delete.
+    if (signOutAfterTunnelEnd) {
+        signOutNowIfWaiting();
+        updateConnectionStatus(ConnectionState::Disconnected);
+        return;
     }
 
     // During a Gateway switch the old Tunnel (the one with a start time) went down:
@@ -926,6 +1103,8 @@ void GPClient::onServiceOwnerLost()
 {
     serviceHasOwner = false;
     tunnelDrop = afterServiceOwnerLost(tunnelDrop);
+    // The Tunnel end may never be reported: a waiting Sign Out does not wait for it.
+    signOutNowIfWaiting();
 }
 
 // The reconnect starts only here, once the new service owns the name: the service is

@@ -1,6 +1,8 @@
 #ifndef GPCLIENT_H
 #define GPCLIENT_H
 
+#include <optional>
+
 #include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
@@ -15,6 +17,7 @@
 #include "portalconfigresponse.h"
 #include "savedcookie.h"
 #include "servicerestart.h"
+#include "signout.h"
 #include "settingsdialog.h"
 #include "vpn.h"
 #include "gatewayauthenticator.h"
@@ -44,6 +47,7 @@ public:
     void setCurrentGateway(const GPGateway gateway);
 
     void doConnect();
+    void signOut();
     void reset();
 
 protected:
@@ -91,12 +95,14 @@ private:
     QAction *connectAction;
 
     QMenu *gatewaySwitchMenu;
+    QAction *signOutAction;
     QAction *clearAction;
     QAction *quitAction;
 
     SettingsDialog *settingsDialog;
     QToolButton *actionsButton { nullptr };
     QMenu *actionsMenu;
+    QAction *signOutMenuAction;
     QAction *resetMenuAction;
 
     Theme theme;
@@ -123,6 +129,10 @@ private:
     TunnelRun tunnelRun;              // the openconnect process of the current Tunnel
     QString rejectedCookieGateway;    // the Gateway that rejected its saved cookie during this Connect
 
+    // A Sign Out asked for during a Disconnect: it posts logout.esp to these Gateways
+    // once openconnect exited (see SignOutStep::WaitForTunnelEnd).
+    std::optional<QStringList> signOutAfterTunnelEnd;
+
     void setupSettings();
     void setupActionsMenu();
     void updateActionsIcon();
@@ -148,6 +158,14 @@ private:
     void switchLogin();
     bool openTunnelWithSavedCookie();
     void openTunnel(const QString &authCookie, bool savedCookie);
+
+    void recordCookieGatewaysOnce();
+    QStringList cookieGateways() const;
+    void rememberCookieGateway(const QString &address);
+    void forgetCookieGateways(const QStringList &addresses);
+    void updateSignOutActions();
+    void runSignOutStep(SignOutStep step, const QStringList &gateways);
+    void signOutNowIfWaiting();
 
     QList<GPGateway> allGateways() const;
     void setAllGateways(QList<GPGateway> gateways);
