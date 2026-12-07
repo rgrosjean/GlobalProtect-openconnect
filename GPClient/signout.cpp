@@ -10,22 +10,25 @@ SignOutStep signOutStepFor(ConnectionState state)
         return SignOutStep::WaitForTunnelEnd;
     case ConnectionState::Disconnected:
         return SignOutStep::PostLogout;
-    default:
-        return SignOutStep::Ignore;
+    case ConnectionState::Authenticating:
+    case ConnectionState::Connecting:
+    case ConnectionState::SwitchingGateway:
+        return SignOutStep::WaitForConnectEnd;
     }
+    Q_UNREACHABLE_RETURN(SignOutStep::PostLogout);
 }
 
 bool signOutEnabled(ConnectionState state, bool cookieSaved)
 {
     switch (signOutStepFor(state)) {
     case SignOutStep::StopTunnelAndLogOut:
+    case SignOutStep::WaitForConnectEnd:
         return true;
     case SignOutStep::WaitForTunnelEnd:
     case SignOutStep::PostLogout:
         return cookieSaved;
-    default:
-        return false;
     }
+    Q_UNREACHABLE_RETURN(false);
 }
 
 QStringList runSignOut(SignOutStep step, const QStringList &gateways, const SignOutCalls &calls)

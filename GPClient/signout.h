@@ -17,13 +17,13 @@ enum class SignOutStep {
     StopTunnelAndLogOut,  // signOut(): openconnect logs out; then delete every saved cookie
     WaitForTunnelEnd,     // a Disconnect is under way: PostLogout once openconnect exited
     PostLogout,           // no Tunnel: post logout.esp per saved cookie, delete each whatever the answer
-    Ignore                // a login, connection or Gateway switch is under way
+    WaitForConnectEnd     // a Connect or Gateway switch is under way: Sign Out once it ended
 };
 
 SignOutStep signOutStepFor(ConnectionState state);
 
-// Sign Out is greyed out when there is nothing to sign out of: no Tunnel up and no
-// saved cookie. It is also greyed out while it would be ignored.
+// Sign Out is greyed out when there is nothing to sign out of: no Tunnel up, no
+// Connect under way and no saved cookie.
 bool signOutEnabled(ConnectionState state, bool cookieSaved);
 
 // The calls Sign Out makes to gpservice, the keychain and the Gateways.

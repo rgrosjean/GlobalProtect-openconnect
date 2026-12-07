@@ -59,9 +59,11 @@ private slots:
         // SIGHUP, which keeps the session, so the client logs out once it exited.
         QTest::newRow("disconnecting") << ConnectionState::Disconnecting << SignOutStep::WaitForTunnelEnd;
         QTest::newRow("disconnected") << ConnectionState::Disconnected << SignOutStep::PostLogout;
-        QTest::newRow("authenticating") << ConnectionState::Authenticating << SignOutStep::Ignore;
-        QTest::newRow("connecting") << ConnectionState::Connecting << SignOutStep::Ignore;
-        QTest::newRow("switching gateway") << ConnectionState::SwitchingGateway << SignOutStep::Ignore;
+        // A Connect will leave a Gateway session, or none: Sign Out runs once it ends,
+        // as StopTunnelAndLogOut (connected) or PostLogout (disconnected) above.
+        QTest::newRow("authenticating") << ConnectionState::Authenticating << SignOutStep::WaitForConnectEnd;
+        QTest::newRow("connecting") << ConnectionState::Connecting << SignOutStep::WaitForConnectEnd;
+        QTest::newRow("switching gateway") << ConnectionState::SwitchingGateway << SignOutStep::WaitForConnectEnd;
     }
 
     void signOutStepFollowsTheTunnel()
@@ -85,9 +87,10 @@ private slots:
         // nothing left to log out with.
         QTest::newRow("disconnecting, no cookie") << ConnectionState::Disconnecting << false << false;
         QTest::newRow("disconnecting, a cookie") << ConnectionState::Disconnecting << true << true;
-        QTest::newRow("logging in, a cookie") << ConnectionState::Authenticating << true << false;
-        QTest::newRow("connecting, a cookie") << ConnectionState::Connecting << true << false;
-        QTest::newRow("switching gateway, a cookie") << ConnectionState::SwitchingGateway << true << false;
+        // A Connect will leave a Gateway session to end, even without a cookie saved yet.
+        QTest::newRow("logging in, no cookie") << ConnectionState::Authenticating << false << true;
+        QTest::newRow("connecting, no cookie") << ConnectionState::Connecting << false << true;
+        QTest::newRow("switching gateway, no cookie") << ConnectionState::SwitchingGateway << false << true;
     }
 
     void signOutIsEnabledByASavedCookieOrATunnel()
@@ -162,7 +165,7 @@ private slots:
     {
         QTest::addColumn<SignOutStep>("step");
         QTest::newRow("wait for the Tunnel end") << SignOutStep::WaitForTunnelEnd;
-        QTest::newRow("ignore") << SignOutStep::Ignore;
+        QTest::newRow("wait for the Connect end") << SignOutStep::WaitForConnectEnd;
     }
 
     void signOutDoesNothingWhenItIsNotItsTurn()

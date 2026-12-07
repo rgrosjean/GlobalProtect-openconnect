@@ -284,6 +284,19 @@ void GPClient::populateGatewayInput(const QList<GPGateway> &gateways, const GPGa
 void GPClient::updateConnectionStatus(ConnectionState newState)
 {
     state = newState;
+
+    // The Connect has ended, with a Tunnel up or not: a Sign Out waiting for it runs
+    // now, as for a Sign Out asked for in this state. It runs before the window shows
+    // the state, so no new Connect starts while its keychain calls run (as in
+    // onVPNDisconnected). With a Tunnel up it has shown Disconnecting already.
+    if (signOutAfterConnect && signOutStepFor(state) != SignOutStep::WaitForConnectEnd) {
+        signOutAfterConnect = false;
+        signOut();
+        if (state != newState) {
+            return;
+        }
+    }
+
     if (state == ConnectionState::Connected && !tunnelStartedAt.isValid()) {
         tunnelStartedAt = QDateTime::currentDateTime();
     } else if (state == ConnectionState::Disconnected || state == ConnectionState::Reconnecting) {
@@ -898,8 +911,11 @@ void GPClient::signOut()
 {
     const SignOutStep step = signOutStepFor(state);
     switch (step) {
-    case SignOutStep::Ignore:
-        LOGI << "Busy, ignoring the Sign Out.";
+    case SignOutStep::WaitForConnectEnd:
+        // The Connect may still save a cookie or open a Tunnel: Sign Out once it
+        // ended, so neither is left behind (see updateConnectionStatus).
+        LOGI << "Sign Out during a Connect, signing out once the Connect has ended...";
+        signOutAfterConnect = true;
         return;
     case SignOutStep::WaitForTunnelEnd:
         // gpservice ignores signOut() during a Disconnect: openconnect already got the
@@ -990,6 +1006,12 @@ void GPClient::quit()
     tunnelDrop = {};
     quitting = true;
     signOutNowIfWaiting();
+    // A Sign Out waiting for the Connect runs now too: the client will not see it end.
+    // Only Quit does this; a gpservice loss leaves the login running, and the Connect
+    // can still end and save a cookie.
+    if (std::exchange(signOutAfterConnect, false)) {
+        runSignOutStep(SignOutStep::PostLogout, cookieGateways());
+    }
     vpn->disconnect();
     QApplication::quit();
 }
@@ -1075,8 +1097,10 @@ void GPClient::onSwitchTimeout()
             switchTimeout->start();
             return;
         }
+        // vpnState, not state: a Sign Out waiting for the switch turns Connected into
+        // Disconnecting, and that Tunnel still runs on the previous Gateway.
         updateConnectionStatus(vpnState);
-        if (switchTimeoutRestoresPreviousGateway(state)) {
+        if (switchTimeoutRestoresPreviousGateway(vpnState)) {
             LOGW << "The Tunnel is still on the Gateway " << gatewayBeforeSwitch.name() << ", restoring it as the current Gateway.";
             setCurrentGateway(gatewayBeforeSwitch);
         }

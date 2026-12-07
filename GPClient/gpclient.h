@@ -132,6 +132,9 @@ private:
     // A Sign Out asked for during a Disconnect: it posts logout.esp to these Gateways
     // once openconnect exited (see SignOutStep::WaitForTunnelEnd).
     std::optional<QStringList> signOutAfterTunnelEnd;
+    // A Sign Out asked for during a Connect: it runs at the first state that is not a
+    // Connect's (see SignOutStep::WaitForConnectEnd).
+    bool signOutAfterConnect { false };
 
     void setupSettings();
     void setupActionsMenu();
