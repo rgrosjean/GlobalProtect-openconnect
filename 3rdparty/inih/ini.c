@@ -35,7 +35,9 @@ void* ini_realloc(void* ptr, size_t size);
 #endif
 #endif
 
-#define MAX_SECTION 50
+/* GlobalProtect-openconnect: gp.conf sections are Gateway host names, which can be
+   up to 253 characters long (upstream keeps 50). */
+#define MAX_SECTION 256
 #define MAX_NAME 50
 
 /* Used by ini_parse_string() to keep track of string parsing state. */

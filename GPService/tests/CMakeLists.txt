@@ -7,6 +7,12 @@ add_test(NAME tst_vpnc_resolved
             ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-resolved)
 set_tests_properties(tst_vpnc_resolved PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
+# Tests for the vpnc-script hook that removes every route to the Gateway on disconnect.
+add_test(NAME tst_vpnc_routes
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tst_vpnc_routes.sh
+            ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-routes)
+set_tests_properties(tst_vpnc_routes PROPERTIES TIMEOUT 60)
+
 find_package(Qt6 QUIET COMPONENTS Test)
 if (NOT Qt6Test_FOUND)
     message(WARNING "Qt6 Test not found, the GPService tests are not built")
@@ -32,6 +38,12 @@ target_include_directories(tst_openconnectoutput PRIVATE ${CMAKE_SOURCE_DIR}/GPS
 target_link_libraries(tst_openconnectoutput Qt6::Test Qt6::Core)
 add_test(NAME tst_openconnectoutput COMMAND tst_openconnectoutput)
 set_tests_properties(tst_openconnectoutput PROPERTIES TIMEOUT 60)
+
+# Tests that gp.conf sections named after long Gateway addresses are read.
+add_executable(tst_inireader tst_inireader.cpp)
+target_link_libraries(tst_inireader Qt6::Test Qt6::Core inih)
+add_test(NAME tst_inireader COMMAND tst_inireader)
+set_tests_properties(tst_inireader PROPERTIES TIMEOUT 60)
 
 # Tests that one openconnect process is reported as disconnected exactly once.
 add_executable(tst_processerror
