@@ -8,12 +8,19 @@ cd "$(dirname "$0")/.."
 destdir=$(mktemp -d)
 trap 'rm -rf "$destdir"' EXIT
 
-DESTDIR="$destdir" ./cmakew --install build >/dev/null
-
 fail() {
     echo "check-install: $*" >&2
     exit 1
 }
+
+# An install with sudo leaves the manifest owned by root, and CMake then fails
+# to write it with a bare "Permission denied".
+manifest=build/install_manifest.txt
+if [ -e "$manifest" ] && [ ! -w "$manifest" ]; then
+    fail "$manifest is not writable; run: sudo chown $(id -u):$(id -g) $manifest"
+fi
+
+DESTDIR="$destdir" ./cmakew --install build >/dev/null
 
 gp_conf="$destdir/etc/gpservice/gp.conf"
 [ -f "$gp_conf" ] || fail "gp.conf not installed"

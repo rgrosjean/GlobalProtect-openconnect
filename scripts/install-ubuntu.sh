@@ -9,7 +9,7 @@ sudo apt-get install -y \
     qt6-websockets-dev \
     qt6-webengine-dev \
     qt6-svg-dev \
-	qt6-svg-plugins \
+    qt6-svg-plugins \
     qtkeychain-qt6-dev \
     openconnect
 
