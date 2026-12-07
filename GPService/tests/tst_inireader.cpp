@@ -18,11 +18,12 @@ private slots:
     void readsKeyOfLongSection()
     {
         const std::string gateway = "germany-central-example1.gp0123456789.gw.gpcloudservice.com";
-        const std::string conf = "[*]\n"
-                                 "openconnect-args=--interface=gpd0\n"
-                                 "\n"
-                                 "[" + gateway + "]\n"
-                                 "dns-domains=example.com\n";
+        const std::string conf =
+            "[*]\n"
+            "openconnect-args=--interface=gpd0\n"
+            "\n"
+            "[" + gateway + "]\n"
+            "dns-domains=example.com\n";
 
         INIReader reader(conf.c_str(), conf.size());
 
