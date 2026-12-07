@@ -462,6 +462,9 @@ void GPClient::switchGateway(const QString &name)
     setCurrentGateway(g);
 
     if (pick == GatewayPick::Switch) {
+        // The switch is the user's, even after a reconnect that ended in this Tunnel.
+        connectStart = ConnectStart::User;
+        rejectedCookieGateway.clear();
         updateConnectionStatus(ConnectionState::SwitchingGateway);
         vpn->disconnect();
         switchWaits = 0;
@@ -488,6 +491,7 @@ void GPClient::connectOrDisconnect(ConnectStart start)
 
     if (state == ConnectionState::Disconnected) {
         connectStart = start;
+        rejectedCookieGateway.clear();
         settings::save("portal", portal);
 
         // Login to the previously saved gateway
@@ -616,8 +620,56 @@ void GPClient::tryGatewayLogin()
     gatewayLogin();
 }
 
-// Login to the gateway
+// Opens the Tunnel to the current Gateway with its saved cookie, or logs in to it.
 void GPClient::gatewayLogin()
+{
+    if (!openTunnelWithSavedCookie()) {
+        logInToGateway();
+    }
+}
+
+// The login of a Gateway switch: none with a cookie saved for the new Gateway, else
+// the Portal login first when no Portal Auth Cookie is held.
+void GPClient::switchLogin()
+{
+    if (openTunnelWithSavedCookie()) {
+        return;
+    }
+    if (switchLoginFor(portalConfig.userAuthCookie()) == SwitchLogin::PortalThenGateway) {
+        LOGI << "No Portal Auth Cookie held for the Gateway switch, logging in to the Portal first...";
+        portalLogin();
+    } else {
+        logInToGateway();
+    }
+}
+
+// Opens the Tunnel with the Gateway Auth Cookie saved for the current Gateway, unless
+// there is none or the Gateway rejected it during this Connect. False if the Connect
+// has to log in instead.
+bool GPClient::openTunnelWithSavedCookie()
+{
+    const QString address = currentGateway().address();
+    if (address.isEmpty()) {
+        return false;  // logInToGateway reports it
+    }
+
+    // Before the keychain read, which runs a nested event loop (and can wait on the
+    // keychain unlock): a second click on Connect meanwhile is ignored as busy.
+    updateUnlessSwitching(ConnectionState::Authenticating);
+
+    QString saved;
+    settings::secureGet(savedCookieKey(address), saved);
+    if (gatewayAuthFor(saved, address == rejectedCookieGateway) == GatewayAuth::LogIn) {
+        return false;
+    }
+
+    LOGI << "Opening the Tunnel to the Gateway " << address << " with its saved Gateway Auth Cookie " << redact(saved);
+    openTunnel(saved, true);
+    return true;
+}
+
+// Logs in to the current Gateway for a fresh Gateway Auth Cookie.
+void GPClient::logInToGateway()
 {
     LOGI << "Performing gateway login...";
 
@@ -652,9 +704,21 @@ void GPClient::onGatewaySuccess(const QString &authCookie)
 
     isQuickConnect = false;
 
-    // A later login (a Gateway switch) is the user's, not this flow's.
-    const ConnectStart start = std::exchange(connectStart, ConnectStart::User);
-    if (!connectCallsService(start, serviceHasOwner)) {
+    const QString address = currentGateway().address();
+    if (!settings::secureSave(savedCookieKey(address), authCookie)) {
+        LOGW << "Could not save the Gateway Auth Cookie of the Gateway " << address << " in the keychain, the next Connect logs in again.";
+    }
+
+    openTunnel(authCookie, false);
+}
+
+// Asks the service to open the Tunnel to the current Gateway with the cookie, saved
+// or fresh from a login.
+void GPClient::openTunnel(const QString &authCookie, bool savedCookie)
+{
+    // connectStart stays until the Tunnel is up: the login after a rejected saved
+    // cookie still belongs to the reconnect that started the Connect.
+    if (!connectCallsService(connectStart, serviceHasOwner)) {
         LOGW << "GPService stopped during the login of the reconnect after its restart, not connecting the Tunnel.";
         updateConnectionStatus(ConnectionState::Disconnected);
         return;
@@ -664,7 +728,9 @@ void GPClient::onGatewaySuccess(const QString &authCookie)
     for (GPGateway &gw : allGateways()) {
       gatewayAddresses.push_back(gw.address());
     }
-    vpn->connect(currentGateway().address(), gatewayAddresses, portalConfig.username(), authCookie);
+    const QString address = currentGateway().address();
+    tunnelRun = TunnelRun { .gatewayAddress = address, .savedCookie = savedCookie };
+    vpn->connect(address, gatewayAddresses, portalConfig.username(), authCookie);
     updateUnlessSwitching(ConnectionState::Connecting);
 }
 
@@ -764,6 +830,10 @@ void GPClient::quit()
 
 void GPClient::onVPNConnected()
 {
+    // The Connect is over: a later Gateway login failure is not a quick connect's.
+    isQuickConnect = false;
+    connectStart = ConnectStart::User;  // a later login (a Gateway switch) is the user's
+    tunnelRun.cameUp = true;
     updateConnectionStatus(ConnectionState::Connected);
 }
 
@@ -772,14 +842,31 @@ void GPClient::onVPNDisconnected()
     switchTimeout->stop();
     tunnelDrop = watchTunnelDrop(state, quitting, clock.elapsed());
 
+    const TunnelRun run = std::exchange(tunnelRun, TunnelRun{});
+    const AfterTunnelEnd afterEnd = afterTunnelEnded(run, quitting);
+    if (afterEnd != AfterTunnelEnd::KeepCookie) {
+        LOGI << "The Gateway " << run.gatewayAddress << " rejected the Gateway Auth Cookie, deleting it.";
+        if (!settings::secureDelete(savedCookieKey(run.gatewayAddress))) {
+            LOGW << "Could not delete the Gateway Auth Cookie of the Gateway " << run.gatewayAddress << " from the keychain.";
+        }
+    }
+
     // During a Gateway switch the old Tunnel (the one with a start time) went down:
-    // log in to the new Gateway and stay in SwitchingGateway until its Tunnel is up.
+    // open the Tunnel to the new Gateway and stay in SwitchingGateway until it is up.
     // If the new Tunnel goes down before it came up, the switch ends as a disconnect.
     if (state == ConnectionState::SwitchingGateway && tunnelStartedAt.isValid()) {
         tunnelStartedAt = QDateTime();
-        if (switchLoginFor(portalConfig.userAuthCookie()) == SwitchLogin::PortalThenGateway) {
-            LOGI << "No Portal Auth Cookie held for the Gateway switch, logging in to the Portal first...";
-            portalLogin();
+        switchLogin();
+        return;
+    }
+
+    // The saved cookie never opened the Tunnel: the Connect goes on into the login,
+    // with no error dialog. It logs in this time (see gatewayAuthFor).
+    if (afterEnd == AfterTunnelEnd::DeleteCookieAndLogIn) {
+        rejectedCookieGateway = run.gatewayAddress;
+        LOGI << "The saved Gateway Auth Cookie was rejected, logging in to the Gateway " << currentGateway().name() << "...";
+        if (state == ConnectionState::SwitchingGateway) {
+            switchLogin();
         } else {
             gatewayLogin();
         }
@@ -825,9 +912,14 @@ void GPClient::onVPNError(QString errorMessage)
     openMessageBox("Failed to connect", errorMessage);
 }
 
+// The service relays openconnect's output line by line; a rejected cookie is acted on
+// once openconnect has exited (onVPNDisconnected).
 void GPClient::onVPNLogAvailable(QString log)
 {
     LOGI << log;
+    if (isCookieRejection(log)) {
+        tunnelRun.cookieRejected = true;
+    }
 }
 
 void GPClient::onServiceOwnerLost()
@@ -838,7 +930,7 @@ void GPClient::onServiceOwnerLost()
 
 // The reconnect starts only here, once the new service owns the name: the service is
 // DBus-activatable, so a call while the name has no owner (system shutdown, a stopped
-// service) would start it again. onGatewaySuccess checks the owner again after the login.
+// service) would start it again. openTunnel checks the owner again after the login.
 void GPClient::onServiceOwnerGained()
 {
     serviceHasOwner = true;

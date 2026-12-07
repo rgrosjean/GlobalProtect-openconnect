@@ -69,6 +69,8 @@ namespace gpclient {
 
             bool secureSave(const QString &key, const QString &value);
             bool secureGet(const QString &key, QString &value);
+            // Removes the key from the keychain; true also when it was not there.
+            bool secureDelete(const QString &key);
         }
     }
 }

@@ -313,3 +313,15 @@ bool gpclient::helper::settings::secureGet(const QString &key, QString &value) {
     value = pw;
     return true;
 }
+
+bool gpclient::helper::settings::secureDelete(const QString &key) {
+    DeletePasswordJob job( QLatin1String("gpclient") );
+    job.setAutoDelete( false );
+    job.setKey( key );
+    QEventLoop loop;
+    job.connect( &job, SIGNAL(finished(QKeychain::Job*)), &loop, SLOT(quit()) );
+    job.start();
+    loop.exec();
+
+    return !job.error() || job.error() == EntryNotFound;
+}

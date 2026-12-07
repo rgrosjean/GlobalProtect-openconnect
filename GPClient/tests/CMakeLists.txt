@@ -32,6 +32,16 @@ target_link_libraries(tst_servicerestart Qt6::Test Qt6::Core)
 add_test(NAME tst_servicerestart COMMAND tst_servicerestart)
 set_tests_properties(tst_servicerestart PROPERTIES TIMEOUT 60)
 
+# Tests for the saved Gateway Auth Cookie: use it or log in, and its rejection.
+add_executable(tst_savedcookie
+    tst_savedcookie.cpp
+    ../savedcookie.cpp
+)
+target_include_directories(tst_savedcookie PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_savedcookie Qt6::Test Qt6::Core)
+add_test(NAME tst_savedcookie COMMAND tst_savedcookie)
+set_tests_properties(tst_savedcookie PROPERTIES TIMEOUT 60)
+
 # Tests for the Catppuccin theme: flavour, palette, shield and button colours.
 add_executable(tst_theme
     tst_theme.cpp

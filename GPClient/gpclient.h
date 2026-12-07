@@ -13,6 +13,7 @@
 
 #include "connectionview.h"
 #include "portalconfigresponse.h"
+#include "savedcookie.h"
 #include "servicerestart.h"
 #include "settingsdialog.h"
 #include "vpn.h"
@@ -119,6 +120,9 @@ private:
     bool isQuickConnect { false };
     PortalConfigResponse portalConfig;
 
+    TunnelRun tunnelRun;              // the openconnect process of the current Tunnel
+    QString rejectedCookieGateway;    // the Gateway that rejected its saved cookie during this Connect
+
     void setupSettings();
     void setupActionsMenu();
     void updateActionsIcon();
@@ -140,6 +144,10 @@ private:
     void portalLogin();
     void tryGatewayLogin();
     void gatewayLogin();
+    void logInToGateway();
+    void switchLogin();
+    bool openTunnelWithSavedCookie();
+    void openTunnel(const QString &authCookie, bool savedCookie);
 
     QList<GPGateway> allGateways() const;
     void setAllGateways(QList<GPGateway> gateways);
