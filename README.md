@@ -35,6 +35,18 @@ A GlobalProtect VPN client (GUI) for Linux based on Openconnect and built with Q
 - Supports automatically selecting the preferred gateway from the multiple gateways.
 - Supports switching gateway from the system tray menu manually.
 
+## Install the Debian package (Ubuntu 26.04 or newer, amd64)
+
+Download `globalprotect-openconnect-qt_<version>_amd64.deb` from the [Releases page](https://github.com/rgrosjean/GlobalProtect-openconnect/releases) and install it with:
+
+```sh
+sudo apt install ./globalprotect-openconnect-qt_*_amd64.deb
+```
+
+The package replaces upstream's `globalprotect-openconnect` package if it is installed. To update, install a newer `.deb` the same way. An update does not restart the GPService service, so a connected Tunnel stays up; the new version takes over at the next reboot, or after `sudo systemctl restart gpservice` while disconnected.
+
+To build the package yourself, install `dpkg-dev` and the `Build-Depends` listed in `debian/control`, then run `./scripts/package.sh`. The package is written to `artifacts/`.
+
 ## Build & Install from source code
 
 The client needs Qt 6.6 or newer. Ubuntu 26.04 or newer is supported; older releases such as Ubuntu 24.04 and Debian 12 ship Qt 6.4 and cannot build it.

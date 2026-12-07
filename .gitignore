@@ -7,6 +7,17 @@ build-debian
 build
 artifacts
 
+# Debian package build (scripts/package.sh generates the changelog)
+debian/changelog
+debian/.debhelper
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+debian/globalprotect-openconnect-qt
+debian/tmp
+obj-*
+
 .cmake
 .idea
 

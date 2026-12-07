@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = remove ]; then
+    # The NetworkManager drop-in is gone: let NetworkManager forget it.
+    if command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+        nmcli general reload conf || true
+    fi
+fi
