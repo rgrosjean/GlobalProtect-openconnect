@@ -17,11 +17,14 @@ failures=0
 # Sources the hook in a subshell with the given TUNDEV, CISCO_SPLIT_DNS and
 # GPSERVICE_DNS_DOMAINS and prints the resulting "MODIFYRESOLVCONF|CISCO_SPLIT_DNS".
 run_hook() {
+    # The hook reads these variables.
+    # shellcheck disable=SC2034
     (
         MODIFYRESOLVCONF=modify_resolvconf_generic
         TUNDEV=$1
         CISCO_SPLIT_DNS=$2
         GPSERVICE_DNS_DOMAINS=$3
+        # shellcheck source=GPService/vpnc/gpservice-resolved
         . "$hook"
         echo "$MODIFYRESOLVCONF|$CISCO_SPLIT_DNS"
     )

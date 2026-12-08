@@ -17,6 +17,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Runs on the host runner, which has Docker for the pinned linter images.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lint shell code and workflows
+        run: ./scripts/check-shell.sh
+
   build:
     runs-on: ubuntu-latest
     # Ubuntu 26.04 (Qt 6.10) is the oldest supported release; Qt >= 6.6 is required
@@ -54,7 +63,10 @@ jobs:
         run: ./scripts/check-install.sh
 
       - name: Check linked libraries
-        run: test $(ldd build/GPClient/gpclient | grep 'not found' | wc -l) -eq 0
+        run: |
+          if ldd build/GPClient/gpclient | grep 'not found'; then
+            exit 1
+          fi
 
       - name: Build Debian package
         run: |
@@ -96,7 +108,9 @@ jobs:
 
       - name: Check installed package
         run: |
-          test $(ldd /usr/bin/gpclient /usr/bin/gpservice | grep 'not found' | wc -l) -eq 0
+          if ldd /usr/bin/gpclient /usr/bin/gpservice | grep 'not found'; then
+            exit 1
+          fi
           test -f /usr/lib/systemd/system/gpservice.service
           grep -qx /etc/gpservice/gp.conf /var/lib/dpkg/info/globalprotect-openconnect-qt.conffiles
           for reason in connect attempt-reconnect disconnect; do
@@ -123,6 +137,7 @@ jobs:
           for command in systemctl deb-systemd-invoke pgrep; do
             printf '#!/bin/sh\necho "%s $*" >>/tmp/fake.log\n' "$command" >/usr/local/bin/$command
           done
+          # shellcheck disable=SC2016 # the fakes expand "$1" when they run
           printf '[ "$1" = show ] && echo 4242\nexit 0\n' >>/usr/local/bin/systemctl
           echo 'exit 1' >>/usr/local/bin/pgrep
           chmod +x /usr/local/bin/systemctl /usr/local/bin/deb-systemd-invoke /usr/local/bin/pgrep

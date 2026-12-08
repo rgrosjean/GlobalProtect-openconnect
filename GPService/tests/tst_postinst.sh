@@ -71,7 +71,7 @@ expect "an upgrade with openconnect running leaves gpservice running and tells t
 expect "an upgrade where systemctl cannot tell gpservice's PID leaves it running" \
     "no|yes" "$(FAKE_SHOW_FAILS=1 run_postinst configure 1.7.0)"
 expect "an upgrade with gpservice stopped does not restart it" \
-    "no|no" "$(FAKE_ACTIVE= FAKE_MAINPID=0 run_postinst configure 1.7.0)"
+    "no|no" "$(FAKE_ACTIVE='' FAKE_MAINPID=0 run_postinst configure 1.7.0)"
 expect "a fresh install does not restart gpservice" \
     "no|no" "$(run_postinst configure)"
 expect "abort-upgrade does not restart gpservice" \

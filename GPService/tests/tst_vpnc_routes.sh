@@ -121,12 +121,14 @@ run_step() {
         set_vpngateway_route() {
             $IPROUTE -4 route show to "$VPNGATEWAY" root 0/0 | grep -v "dev $TUNDEV" |
                 while read -r route; do
+                    # shellcheck disable=SC2046 # one word per attribute
                     $IPROUTE -4 route add "$VPNGATEWAY" $(echo "$route" | cut -d' ' -f2-) 2>/dev/null
                 done
         }
         del_vpngateway_route() {
             $IPROUTE route $route_syntax_del "$VPNGATEWAY"
         }
+        # shellcheck source=GPService/vpnc/gpservice-routes
         . "$hook"
         $step
     )

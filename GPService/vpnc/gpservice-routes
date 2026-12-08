@@ -1,6 +1,8 @@
 # Installed by GlobalProtect-openconnect. vpnc-script sources this hook on
 # connect, before it adds the Tunnel's routes, before each reconnect attempt, and
 # on disconnect, before it removes the Tunnel's routes.
+# vpnc-script sets IPROUTE, route_syntax_del, TUNDEV and VPNGATEWAY:
+# shellcheck shell=sh disable=SC2154
 #
 # On connect vpnc-script adds a host route to the Gateway through every route that
 # covers its address, for example one through the LAN and one through another VPN
@@ -86,6 +88,8 @@ if [ "$TUNDEV" = gpd0 ] && [ -n "$IPROUTE" ]; then
                 else
                     # Only the attributes that select the route: "ip route del"
                     # refuses flags such as "linkdown" that "ip route show" prints.
+                    # The attributes are split into words on purpose.
+                    # shellcheck disable=SC2046
                     $IPROUTE $gpservice_family route $route_syntax_del "$VPNGATEWAY" \
                         $(gpservice_route_fields "$gpservice_route" "via dev metric") 2>/dev/null
                 fi
