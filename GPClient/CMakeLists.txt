@@ -69,6 +69,8 @@ add_3rdparty(
     # Its key is a file: put it in the runtime directory, not the current one, so a
     # gpclient started from another directory (the browser's xdg-open handing a
     # globalprotectcallback URL) still finds the running one.
+    # An existing build keeps the old patched source: after changing this command,
+    # delete build/GPClient/SingleApplication.
     PATCH_COMMAND sed -i
         -e "s|QNativeIpcKey( d->blockServerName )|QNativeIpcKey( QStandardPaths::writableLocation( QStandardPaths::RuntimeLocation ) + QLatin1Char( '/' ) + d->blockServerName, QNativeIpcKey::Type::SystemV )|"
         -e "s|#include <QtCore/QSharedMemory>|#include <QtCore/QSharedMemory>\\n#include <QtCore/QStandardPaths>|"
