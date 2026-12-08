@@ -19,6 +19,9 @@ public:
 signals:
     void success(const QString &authCookie);
     void fail(const QString &msg = "");
+    // The login needs the user: a login window, the SAML login window or a challenge
+    // dialog is shown.
+    void loginPrompted();
 
 private slots:
     void onLoginFinished();

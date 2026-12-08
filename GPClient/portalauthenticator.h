@@ -23,6 +23,8 @@ signals:
     void fail(const QString& msg);
     void preloginFailed(const QString& msg);
     void portalConfigFailed(const QString msg);
+    // The login needs the user: a login window or the SAML login window is shown.
+    void loginPrompted();
 
 private slots:
     void onPreloginFinished();

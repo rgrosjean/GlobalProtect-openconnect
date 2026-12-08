@@ -96,6 +96,7 @@ void PortalAuthenticator::normalAuth()
     connect(standardLoginWindow, &StandardLoginWindow::rejected, this, &PortalAuthenticator::onLoginWindowRejected);
     connect(standardLoginWindow, &StandardLoginWindow::finished, this, &PortalAuthenticator::onLoginWindowFinished);
 
+    emit loginPrompted();
     standardLoginWindow->show();
 }
 
@@ -134,6 +135,8 @@ void PortalAuthenticator::samlAuth()
         this->onLoginWindowRejected();
         loginWindow->deleteLater();
     });
+
+    connect(loginWindow, &SAMLLoginWindow::shown, this, &PortalAuthenticator::loginPrompted);
 
     loginWindow->login(preloginResponse.samlMethod(), preloginResponse.samlRequest(), preloginUrl);
 }

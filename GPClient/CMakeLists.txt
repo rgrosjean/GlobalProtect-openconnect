@@ -38,6 +38,7 @@ add_executable(gpclient
     savedcookie.cpp
     signout.cpp
     servicerestart.cpp
+    dropreconnect.cpp
     desktoptheme.cpp
     theme.cpp
     aboutinfo.cpp

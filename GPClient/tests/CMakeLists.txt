@@ -32,6 +32,17 @@ target_link_libraries(tst_servicerestart Qt6::Test Qt6::Core)
 add_test(NAME tst_servicerestart COMMAND tst_servicerestart)
 set_tests_properties(tst_servicerestart PROPERTIES TIMEOUT 60)
 
+# Tests for the reconnect after openconnect exits on its own.
+add_executable(tst_dropreconnect
+    tst_dropreconnect.cpp
+    ../dropreconnect.cpp
+    ../servicerestart.cpp
+)
+target_include_directories(tst_dropreconnect PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_dropreconnect Qt6::Test Qt6::Core)
+add_test(NAME tst_dropreconnect COMMAND tst_dropreconnect)
+set_tests_properties(tst_dropreconnect PROPERTIES TIMEOUT 60)
+
 # Tests for the saved Gateway Auth Cookie: use it or log in, and its rejection.
 add_executable(tst_savedcookie
     tst_savedcookie.cpp

@@ -21,6 +21,9 @@ public:
 signals:
     void success(QMap<QString, QString> samlResult);
     void fail(const QString code, const QString msg);
+    // The window is shown: the login needs the user. A login the identity provider
+    // completes by itself never shows it.
+    void shown();
 
 private slots:
     void onResponseReceived(QJsonObject params);
@@ -39,6 +42,7 @@ private:
     QMap<QString, QString> samlResult;
 
     void closeEvent(QCloseEvent *event);
+    void showEvent(QShowEvent *event) override;
     void handleHtml(const QString &html);
 
     static QString parseTag(const QString &tag, const QString &html);

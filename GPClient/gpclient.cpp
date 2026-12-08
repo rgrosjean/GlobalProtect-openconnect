@@ -7,6 +7,7 @@
 #include <QtGui/QIcon>
 #include <plog/Log.h>
 
+#include <algorithm>
 #include <utility>
 
 #include <QtWidgets/QApplication>
@@ -36,6 +37,7 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     , switchTimeout(new QTimer(this))
     , serviceWatcher(new QDBusServiceWatcher(gpServiceName, QDBusConnection::systemBus(),
         QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this))
+    , dropReconnectTimer(new QTimer(this))
 {
     ui->setupUi(this);
 
@@ -61,6 +63,9 @@ GPClient::GPClient(QWidget *parent, IVpn *vpn, const Theme &theme)
     connect(serviceWatcher, &QDBusServiceWatcher::serviceRegistered, this, &GPClient::onServiceOwnerGained);
     QDBusConnectionInterface *bus = QDBusConnection::systemBus().interface();
     serviceHasOwner = bus && bus->isServiceRegistered(gpServiceName).value();
+    dropReconnectTimer->setSingleShot(true);
+    dropReconnectTimer->setTimerType(Qt::PreciseTimer);  // never before the restart time limit
+    connect(dropReconnectTimer, &QTimer::timeout, this, &GPClient::onDropReconnectTimeout);
 
     // Connected view: the Gateway dropdown switches Gateway, the timer refreshes "Active for".
     connect(ui->gatewayInput, &QComboBox::activated, this, &GPClient::onGatewayInputActivated);
@@ -283,6 +288,13 @@ void GPClient::populateGatewayInput(const QList<GPGateway> &gateways, const GPGa
 // it applies what the presenter returns for the state.
 void GPClient::updateConnectionStatus(ConnectionState newState)
 {
+    // The Tunnel dropped, or an attempt to get it back failed: the window waits on
+    // Reconnecting for the next attempt instead of Not Connected. Every stop of the
+    // attempts (a user action, the service gone) clears dropReconnect first.
+    if (newState == ConnectionState::Disconnected && waitForNextAttempt()) {
+        return;
+    }
+
     state = newState;
 
     // The Connect has ended, with a Tunnel up or not: a Sign Out waiting for it runs
@@ -521,30 +533,112 @@ void GPClient::connectOrDisconnect(ConnectStart start)
         return;
     }
 
-    if (state == ConnectionState::Disconnected) {
-        connectStart = start;
-        rejectedCookieGateway.clear();
-        settings::save("portal", portal);
-
-        // Login to the previously saved gateway
-        if (!currentGateway().name().isEmpty()) {
-            LOGI << "Start gateway login using the previously saved gateway...";
-            isQuickConnect = true;
-            gatewayLogin();
-        } else {
-            // Perform the portal login
-            LOGI << "Start portal login...";
-            portalLogin();
-        }
-    } else if (state == ConnectionState::Connected || state == ConnectionState::Reconnecting) {
+    switch (connectRequestFor(state, dropReconnectTimer->isActive())) {
+    case ConnectRequest::Connect:
+        startConnect(start);
+        break;
+    case ConnectRequest::Disconnect:
         LOGI << "Start disconnecting the VPN...";
-
+        dropReconnect = {};
         updateConnectionStatus(ConnectionState::Disconnecting);
         vpn->disconnect();
-    } else {
+        break;
+    case ConnectRequest::CancelReconnect:
+        LOGI << "Disconnect while waiting to reconnect the Tunnel, cancelling the reconnect.";
+        stopDropReconnect();
+        break;
+    case ConnectRequest::Ignore:
         // A login, connection or disconnection is already in progress.
         LOGI << "Busy, ignoring the request.";
+        break;
     }
+}
+
+// The Connect flow, to the saved Gateway or through the Portal login.
+void GPClient::startConnect(ConnectStart start)
+{
+    // A Connect the user asked for ends the reconnect after a drop.
+    if (start != ConnectStart::ReconnectAfterDrop) {
+        dropReconnect = {};
+    }
+    connectStart = start;
+    rejectedCookieGateway.clear();
+    settings::save("portal", portal());
+
+    // Login to the previously saved gateway
+    if (!currentGateway().name().isEmpty()) {
+        LOGI << "Start gateway login using the previously saved gateway...";
+        isQuickConnect = true;
+        gatewayLogin();
+    } else {
+        // Perform the portal login
+        LOGI << "Start portal login...";
+        portalLogin();
+    }
+}
+
+// The window waits on Reconnecting for the next attempt of the reconnect after a drop,
+// if one is left. False when the attempts have stopped: the window shows Not Connected.
+bool GPClient::waitForNextAttempt()
+{
+    if (stateWithoutTunnel(dropReconnect) == ConnectionState::Disconnected) {
+        dropReconnect = {};
+        return false;
+    }
+    connectStart = ConnectStart::User;  // the failed attempt is over
+    const qint64 delay = std::max<qint64>(0, *nextAttemptAtMs(dropReconnect) - clock.elapsed());
+    LOGI << "Reconnecting the Tunnel after openconnect exited in " << delay / 1000 << " s.";
+    dropReconnectTimer->start(int(delay));
+    updateConnectionStatus(ConnectionState::Reconnecting);
+    return true;
+}
+
+// Ends the reconnect after a drop; the window waiting for its next attempt shows Not
+// Connected. No service call: no openconnect runs while an attempt is pending. An
+// attempt in progress goes on, and ends as a click's would.
+void GPClient::stopDropReconnect()
+{
+    dropReconnect = {};
+    if (dropReconnectTimer->isActive()) {
+        dropReconnectTimer->stop();
+        updateConnectionStatus(ConnectionState::Disconnected);
+    }
+}
+
+void GPClient::onDropReconnectTimeout()
+{
+    if (!attemptRuns(dropReconnect, state, serviceHasOwner, clock.elapsed())) {
+        LOGW << "Not reconnecting the Tunnel after openconnect exited (GPService running: " << serviceHasOwner << ").";
+        dropReconnect = {};
+        if (state == ConnectionState::Reconnecting) {
+            updateConnectionStatus(ConnectionState::Disconnected);
+        }
+        return;
+    }
+    dropReconnect = afterAttemptStarted(dropReconnect);
+    LOGI << "Reconnecting the Tunnel after openconnect exited, attempt " << dropReconnect.attemptsStarted << " of " << dropReconnectAttempts
+        << ", to the Gateway " << currentGateway().name() << "...";
+    startConnect(ConnectStart::ReconnectAfterDrop);
+}
+
+// The attempt that showed a login prompt is the last of the reconnect after a drop.
+void GPClient::onLoginPrompted()
+{
+    if (connectStart == ConnectStart::ReconnectAfterDrop) {
+        LOGI << "The reconnect needs a login, no further attempt after this one.";
+        dropReconnect = afterLoginPrompted(dropReconnect);
+    }
+}
+
+// The error of a failed Connect, as for a click, unless the reconnect after a drop
+// tries again: the network may still be coming back, and the user may be away.
+void GPClient::showConnectError(const QString &message, const QString &details)
+{
+    if (nextAttemptAtMs(dropReconnect)) {
+        LOGW << message << " " << details;
+        return;
+    }
+    openMessageBox(message, details);
 }
 
 // Login to the portal interface to get the portal config and preferred gateway
@@ -570,6 +664,7 @@ void GPClient::portalLogin()
         this->onPortalFail(msg);
         portalAuth->deleteLater();
     });
+    connect(portalAuth, &PortalAuthenticator::loginPrompted, this, &GPClient::onLoginPrompted);
 
     updateUnlessSwitching(ConnectionState::Authenticating);
     portalAuth->authenticate();
@@ -604,9 +699,10 @@ void GPClient::onPortalSuccess(const PortalConfigResponse portalConfig, const QS
 
 void GPClient::onPortalPreloginFail(const QString msg)
 {
-    // During a Gateway switch the Portal is known to work as a Portal: a failure ends the switch.
-    if (state == ConnectionState::SwitchingGateway) {
-        LOGW << "Portal prelogin failed during the Gateway switch. " << msg;
+    // During a Gateway switch or a reconnect the Portal is known to work as a Portal:
+    // a failure ends the Connect (see afterPortalFailure).
+    if (afterPortalFailure(state, connectStart) == AfterPortalFailure::EndConnect) {
+        LOGW << "Portal prelogin failed during a Gateway switch or a reconnect. " << msg;
         onPortalFail(msg);
         return;
     }
@@ -616,8 +712,8 @@ void GPClient::onPortalPreloginFail(const QString msg)
 
 void GPClient::onPortalConfigFail(const QString msg)
 {
-    if (state == ConnectionState::SwitchingGateway) {
-        LOGW << "Failed to get the Portal Config during the Gateway switch. " << msg;
+    if (afterPortalFailure(state, connectStart) == AfterPortalFailure::EndConnect) {
+        LOGW << "Failed to get the Portal Config during a Gateway switch or a reconnect. " << msg;
         onPortalFail(msg);
         return;
     }
@@ -628,7 +724,7 @@ void GPClient::onPortalConfigFail(const QString msg)
 void GPClient::onPortalFail(const QString &msg)
 {
     if (!msg.isEmpty()) {
-        openMessageBox("Portal authentication failed.", msg);
+        showConnectError("Portal authentication failed.", msg);
     }
 
     updateConnectionStatus(ConnectionState::Disconnected);
@@ -726,6 +822,7 @@ void GPClient::logInToGateway()
         this->onGatewayFail(msg);
         gatewayAuth->deleteLater();
     });
+    connect(gatewayAuth, &GatewayAuthenticator::loginPrompted, this, &GPClient::onLoginPrompted);
 
     updateUnlessSwitching(ConnectionState::Authenticating);
     gatewayAuth->authenticate();
@@ -754,7 +851,7 @@ void GPClient::openTunnel(const QString &authCookie, bool savedCookie)
     // connectStart stays until the Tunnel is up: the login after a rejected saved
     // cookie still belongs to the reconnect that started the Connect.
     if (!connectCallsService(connectStart, serviceHasOwner)) {
-        LOGW << "GPService stopped during the login of the reconnect after its restart, not connecting the Tunnel.";
+        LOGW << "GPService stopped during the login of a reconnect, not connecting the Tunnel.";
         updateConnectionStatus(ConnectionState::Disconnected);
         return;
     }
@@ -780,7 +877,7 @@ void GPClient::onGatewayFail(const QString &msg)
     }
 
     if (!msg.isEmpty()) {
-        openMessageBox("Gateway authentication failed.", msg);
+        showConnectError("Gateway authentication failed.", msg);
     }
 
     updateConnectionStatus(ConnectionState::Disconnected);
@@ -909,6 +1006,9 @@ void GPClient::forgetCookieGateways(const QStringList &forgotten)
 // (see signout.h). The embedded browser's cookies stay: Reset clears those.
 void GPClient::signOut()
 {
+    // No Tunnel runs while a reconnect attempt is pending: the window leaves
+    // Reconnecting for Not Connected first, and Sign Out posts the logout itself.
+    stopDropReconnect();
     const SignOutStep step = signOutStepFor(state);
     switch (step) {
     case SignOutStep::WaitForConnectEnd:
@@ -1005,6 +1105,8 @@ void GPClient::quit()
     // (see watchTunnelDrop).
     tunnelDrop = {};
     quitting = true;
+    dropReconnect = {};
+    dropReconnectTimer->stop();
     signOutNowIfWaiting();
     // A Sign Out waiting for the Connect runs now too: the client will not see it end.
     // Only Quit does this; a gpservice loss leaves the login running, and the Connect
@@ -1021,6 +1123,9 @@ void GPClient::onVPNConnected()
     // The Connect is over: a later Gateway login failure is not a quick connect's.
     isQuickConnect = false;
     connectStart = ConnectStart::User;  // a later login (a Gateway switch) is the user's
+    // The Tunnel is back: the reconnect after a drop stops at its first success.
+    dropReconnect = {};
+    dropReconnectTimer->stop();
     tunnelRun.cameUp = true;
     updateConnectionStatus(ConnectionState::Connected);
 }
@@ -1029,6 +1134,13 @@ void GPClient::onVPNDisconnected()
 {
     switchTimeout->stop();
     tunnelDrop = watchTunnelDrop(state, quitting, clock.elapsed());
+    // The window then goes to Not Connected below, and waits on Reconnecting for the
+    // next attempt instead (see updateConnectionStatus).
+    const bool wasActive = dropReconnect.active;
+    dropReconnect = reconnectAfterDrop(dropReconnect, state, quitting, clock.elapsed());
+    if (dropReconnect.active && !wasActive) {
+        LOGI << "openconnect exited while the Tunnel was up, the Tunnel will be reconnected.";
+    }
 
     const TunnelRun run = std::exchange(tunnelRun, TunnelRun{});
     const AfterTunnelEnd afterEnd = afterTunnelEnded(run, quitting);
@@ -1109,8 +1221,14 @@ void GPClient::onSwitchTimeout()
 
 void GPClient::onVPNError(QString errorMessage)
 {
+    // Decided before the window state: a retry is scheduled from there.
+    const bool retried = nextAttemptAtMs(dropReconnect).has_value();
     updateConnectionStatus(ConnectionState::Disconnected);
-    openMessageBox("Failed to connect", errorMessage);
+    if (retried) {
+        LOGW << "Failed to connect: " << errorMessage;
+    } else {
+        openMessageBox("Failed to connect", errorMessage);
+    }
 }
 
 // The service relays openconnect's output line by line; a rejected cookie is acted on
@@ -1127,6 +1245,10 @@ void GPClient::onServiceOwnerLost()
 {
     serviceHasOwner = false;
     tunnelDrop = afterServiceOwnerLost(tunnelDrop);
+    // A service restart is reconnected once the new service is up, a stopped service
+    // not at all: either way no attempt of the reconnect after a drop runs, and the
+    // window shows Not Connected, as the reconnect after a restart expects.
+    stopDropReconnect();
     // The Tunnel end may never be reported: a waiting Sign Out does not wait for it.
     signOutNowIfWaiting();
 }

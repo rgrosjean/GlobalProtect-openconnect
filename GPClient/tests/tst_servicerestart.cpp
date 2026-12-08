@@ -132,6 +132,13 @@ private slots:
         QVERIFY(!connectCallsService(ConnectStart::ReconnectAfterRestart, false));
     }
 
+    // Same for the reconnect after openconnect exited (dropreconnect.h).
+    void reconnectAfterADropCallsTheServiceOnlyWhileItsNameHasAnOwner()
+    {
+        QVERIFY(connectCallsService(ConnectStart::ReconnectAfterDrop, true));
+        QVERIFY(!connectCallsService(ConnectStart::ReconnectAfterDrop, false));
+    }
+
     // A Connect the user asked for may start the service, as before.
     void userConnectCallsTheServiceWithOrWithoutAnOwner()
     {
