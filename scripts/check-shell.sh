@@ -14,7 +14,7 @@ actionlint_image=rhysd/actionlint:1.7.7
 command -v docker >/dev/null || { echo "check-shell: docker is required" >&2; exit 1; }
 
 # cmakew is CMake's own wrapper, kept as shipped.
-mapfile -t files < <(git ls-files '*.sh' 'GPService/vpnc/*' debian/postinst debian/postrm)
+mapfile -t files < <(git ls-files '*.sh' 'scripts/hooks/*' 'GPService/vpnc/*' debian/postinst debian/postrm)
 
 shellcheck() {
     docker run --rm -v "$PWD:/mnt:ro" -w /mnt "$shellcheck_image" -f gcc "$@"
