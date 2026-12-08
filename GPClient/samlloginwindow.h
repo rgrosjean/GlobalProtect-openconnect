@@ -3,7 +3,6 @@
 
 #include <QtCore/QMap>
 #include <QtCore/QPointer>
-#include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 #include <QtGui/QCloseEvent>
 #include <QtWidgets/QDialog>
@@ -25,6 +24,8 @@ public:
 
     void login(const QString samlMethod, const QString samlRequest, const QString preloginUrl);
 
+    void reject() override;
+
 signals:
     void success(QMap<QString, QString> samlResult);
     void fail(const QString code, const QString msg);
@@ -42,9 +43,8 @@ private:
     static const auto MAX_WAIT_TIME { 10 * 1000 };
 
     const Browser browser;
-    // The page the External Browser opens, and the file holding it for a POST login
+    // The page the External Browser opens, and opens again
     QUrl externalLoginUrl;
-    QTemporaryFile *externalLoginPage { nullptr };
 
     bool failed { false };
     bool done { false };

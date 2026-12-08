@@ -56,11 +56,13 @@ int main(int argc, char *argv[])
     GPCallbackHandler::registerScheme();
 
     // A second gpclient runs as a secondary instance only long enough to hand its
-    // globalprotectcallback URL to the running one, or "raise" (SingleApplication
-    // drops an empty message), and the running one raises its window.
+    // globalprotectcallback URL to the running one, or RAISE_MESSAGE (SingleApplication
+    // drops an empty message). The running one raises its window unless a waiting
+    // login takes the URL.
+    static const QByteArray RAISE_MESSAGE = "raise";
     SingleApplication app(argc, argv, true);
     if (app.isSecondary()) {
-        QByteArray message = "raise";
+        QByteArray message = RAISE_MESSAGE;
         for (const auto &argument : app.arguments().mid(1)) {
             if (loginbrowser::isCallbackUrl(argument)) {
                 message = argument.toUtf8();
@@ -68,13 +70,14 @@ int main(int argc, char *argv[])
             }
         }
         LOGI << "gpclient is already running, "
-            << (message == "raise" ? "raising its window" : "handing it the " + QString(loginbrowser::CALLBACK_SCHEME) + " URL");
+            << (message == RAISE_MESSAGE ? "raising its window" : "handing it the " + QString(loginbrowser::CALLBACK_SCHEME) + " URL");
         const bool sent = app.sendMessage(message, 1000);
         if (!sent) {
             LOGE << "Could not reach the running gpclient";
         }
-        // Leave as SingleApplication does for a second instance: without destroying
-        // app, whose cleanup would make the running gpclient look gone to the next one.
+        // Leave as SingleApplication does for a second instance, without destroying
+        // app: a secondary that returned from main() left the next gpclient unable
+        // to find the running one.
         std::exit(sent ? EXIT_SUCCESS : EXIT_FAILURE);
     }
     app.setQuitOnLastWindowClosed(false);
@@ -124,11 +127,13 @@ int main(int argc, char *argv[])
     }
 
     QObject::connect(&app, &SingleApplication::receivedMessage, &w, [&w](quint32, const QByteArray &message) {
-        w.activate();
+        // A login finished in the External Browser goes on without the main window,
+        // which --json and --now never show.
         const auto argument = QString::fromUtf8(message);
-        if (loginbrowser::isCallbackUrl(argument)) {
-            GPCallbackHandler::instance()->notify(QUrl(argument));
+        if (loginbrowser::isCallbackUrl(argument) && GPCallbackHandler::instance()->notify(QUrl(argument))) {
+            return;
         }
+        w.activate();
     });
 
     UnixSignalWatcher sigwatch;

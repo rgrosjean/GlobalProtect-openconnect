@@ -101,11 +101,12 @@ Once the software is installed, you can run `gpclient` to start the UI.
 ## Log in with the default browser
 
 By default, the SAML Login and the CAS Login run in a browser embedded in the client, which keeps its own identity provider sign-in.
-If you are already signed in to the identity provider in your desktop browser, for example to reach other applications behind the same SSO, turn on "Log in with the default browser" in Settings.
+If you are already signed in to the identity provider in your desktop browser, for example to reach other applications behind the same identity provider, turn on "Log in with the default browser" in Settings.
 The login then runs in the External Browser, your default desktop browser, and usually needs no password and no MFA code while its identity provider session is alive.
 The client shows "Finish signing in in your browser" until the browser hands the result back: Open again opens the login page again, Cancel ends the Connect.
 
 The Portal has to support it.
+If the Portal answers with a login form to post rather than a login page, the client says it does not support it.
 If the browser finishes the login but never returns to gpclient, your Portal does not: cancel and turn the setting off.
 The setting applies to every Portal and Gateway, also with `--now` and `--json`, and `gpclient --reset` keeps it.
 

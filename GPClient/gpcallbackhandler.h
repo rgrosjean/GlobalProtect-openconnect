@@ -25,7 +25,8 @@ public:
 
     void requestStarted(QWebEngineUrlRequestJob *job) override;
 
-    void notify(const QUrl &url);
+    // False when no login is waiting for the URL, which is then ignored.
+    bool notify(const QUrl &url);
 
 signals:
     void callbackReceived(const QUrl &url);

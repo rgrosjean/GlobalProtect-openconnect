@@ -1,4 +1,3 @@
-#include <QtCore/QDir>
 #include <QtCore/QUrlQuery>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QDialogButtonBox>
@@ -94,26 +93,17 @@ void SAMLLoginWindow::setUpExternalBrowserWait()
 // long. The user ends the wait with Cancel.
 void SAMLLoginWindow::loginInExternalBrowser(const QString &samlMethod, const QString &samlRequest)
 {
-    if (samlMethod == "REDIRECT") {
-        externalLoginUrl = QUrl(samlRequest);
-    } else if (samlMethod == "POST") {
-        // The External Browser cannot be handed a form to post: hand it a page that
-        // posts it. QTemporaryFile makes the file readable by the user only.
-        externalLoginPage = new QTemporaryFile(QDir::tempPath() + "/gpclient-login-XXXXXX.html", this);
-        if (!externalLoginPage->open() || externalLoginPage->write(samlRequest.toUtf8()) < 0 || !externalLoginPage->flush()) {
-            LOGE << "Could not write the login page for the default browser to " << externalLoginPage->fileName();
-            failed = true;
-            emit fail("ERR001", "Could not write the login page for the default browser.");
-            return;
-        }
-        externalLoginUrl = QUrl::fromLocalFile(externalLoginPage->fileName());
-    } else {
-        LOGE << "Unknown saml-auth-method expected POST or REDIRECT, got " << samlMethod;
+    // A POST login is a form to post, which the External Browser cannot be handed:
+    // a page written to /tmp is out of reach of a snap or Flatpak browser.
+    if (samlMethod == "POST") {
+        LOGE << "The Portal or Gateway sent a POST login, which the External Browser cannot run";
         failed = true;
-        emit fail("ERR001", "Unknown saml-auth-method, got " + samlMethod);
+        emit fail("ERR001", "Your Portal does not support logging in with the default browser. "
+                            "Turn off \"Log in with the default browser\" in Settings.");
         return;
     }
 
+    externalLoginUrl = QUrl(samlRequest);
     openExternalLoginUrl();
     show();
 }
@@ -121,14 +111,28 @@ void SAMLLoginWindow::loginInExternalBrowser(const QString &samlMethod, const QS
 void SAMLLoginWindow::openExternalLoginUrl()
 {
     // The login URL carries no secret, but the SAML request can be long
-    LOGI << "Opening the login page in the default browser: " << externalLoginUrl.toString().left(200);
+    LOGI << "Opening the login page in the External Browser: " << externalLoginUrl.toString().left(200);
     if (!QDesktopServices::openUrl(externalLoginUrl)) {
-        LOGE << "The desktop could not open the default browser";
+        LOGE << "The desktop could not open the External Browser";
     }
+}
+
+// A callback already queued when the user cancels must not finish the login.
+void SAMLLoginWindow::reject()
+{
+    disconnect(GPCallbackHandler::instance(), nullptr, this, nullptr);
+    QDialog::reject();
 }
 
 void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest, const QString preloginUrl)
 {
+    if (samlMethod != "POST" && samlMethod != "REDIRECT") {
+        LOGE << "Unknown saml-auth-method expected POST or REDIRECT, got " << samlMethod;
+        failed = true;
+        emit fail("ERR001", "Unknown saml-auth-method, got " + samlMethod);
+        return;
+    }
+
     if (browser == Browser::External) {
         loginInExternalBrowser(samlMethod, samlRequest);
         return;
@@ -145,13 +149,9 @@ void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest,
 
     if (samlMethod == "POST") {
         webView->setHtml(samlRequest, preloginUrl);
-    } else if (samlMethod == "REDIRECT") {
+    } else {
         LOGI << "Redirect to " << samlRequest;
         webView->load(samlRequest);
-    } else {
-        LOGE << "Unknown saml-auth-method expected POST or REDIRECT, got " << samlMethod;
-        failed = true;
-        emit fail("ERR001", "Unknown saml-auth-method, got " + samlMethod);
     }
 }
 
