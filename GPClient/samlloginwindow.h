@@ -3,6 +3,8 @@
 
 #include <QtCore/QMap>
 #include <QtCore/QPointer>
+#include <QtCore/QTemporaryFile>
+#include <QtCore/QUrl>
 #include <QtGui/QCloseEvent>
 #include <QtWidgets/QDialog>
 
@@ -13,7 +15,12 @@ class SAMLLoginWindow : public QDialog
     Q_OBJECT
 
 public:
-    explicit SAMLLoginWindow(QWidget *parent = nullptr);
+    // Embedded: the login runs in the embedded browser of this window.
+    // External: it runs in the External Browser; the window only waits for the
+    // globalprotectcallback URL, with Open again and Cancel.
+    enum class Browser { Embedded, External };
+
+    explicit SAMLLoginWindow(Browser browser = Browser::Embedded, QWidget *parent = nullptr);
     ~SAMLLoginWindow();
 
     void login(const QString samlMethod, const QString samlRequest, const QString preloginUrl);
@@ -34,6 +41,11 @@ private slots:
 private:
     static const auto MAX_WAIT_TIME { 10 * 1000 };
 
+    const Browser browser;
+    // The page the External Browser opens, and the file holding it for a POST login
+    QUrl externalLoginUrl;
+    QTemporaryFile *externalLoginPage { nullptr };
+
     bool failed { false };
     bool done { false };
     bool destroying { false };
@@ -44,6 +56,9 @@ private:
     void closeEvent(QCloseEvent *event);
     void showEvent(QShowEvent *event) override;
     void handleHtml(const QString &html);
+    void setUpExternalBrowserWait();
+    void loginInExternalBrowser(const QString &samlMethod, const QString &samlRequest);
+    void openExternalLoginUrl();
 
     static QString parseTag(const QString &tag, const QString &html);
 };

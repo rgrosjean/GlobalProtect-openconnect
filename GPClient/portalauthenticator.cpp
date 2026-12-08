@@ -3,6 +3,7 @@
 
 #include "portalauthenticator.h"
 #include "gphelper.h"
+#include "loginbrowser.h"
 #include "standardloginwindow.h"
 #include "samlloginwindow.h"
 #include "loginparams.h"
@@ -13,10 +14,11 @@
 using namespace gpclient::helper;
 
 PortalAuthenticator::PortalAuthenticator(const QString& portal, const QString& clientos) : QObject()
-  , portal(portal)
-  , clientos(clientos)
-  , preloginUrl("https://" + portal + "/global-protect/prelogin.esp")
-  , configUrl("https://" + portal + "/global-protect/getconfig.esp")
+    , portal(portal)
+    , clientos(clientos)
+    , preloginUrl("https://" + portal + "/global-protect/prelogin.esp")
+    , configUrl("https://" + portal + "/global-protect/getconfig.esp")
+    , externalBrowser(settings::get(loginbrowser::SETTING_KEY, false).toBool())
 {
 }
 
@@ -31,7 +33,7 @@ void PortalAuthenticator::authenticate()
 
     LOGI << QString("(%1/%2) attempts").arg(attempts).arg(MAX_ATTEMPTS) << ", perform portal prelogin at " << preloginUrl;
 
-    QNetworkReply *reply = createPreloginRequest(preloginUrl, "-10", clientos);
+    QNetworkReply *reply = createPreloginRequest(preloginUrl, loginbrowser::preloginDefaultBrowser(loginbrowser::PreloginTarget::Portal, externalBrowser), clientos);
     connect(reply, &QNetworkReply::finished, this, &PortalAuthenticator::onPreloginFinished);
 }
 
@@ -121,7 +123,7 @@ void PortalAuthenticator::samlAuth()
 {
     LOGI << "Trying to perform SAML login with saml-method " << preloginResponse.samlMethod();
 
-    auto *loginWindow = new SAMLLoginWindow;
+    auto *loginWindow = new SAMLLoginWindow(externalBrowser ? SAMLLoginWindow::Browser::External : SAMLLoginWindow::Browser::Embedded);
 
     connect(loginWindow, &SAMLLoginWindow::success, [this, loginWindow](const QMap<QString, QString> samlResult) {
         this->onSAMLLoginSuccess(samlResult);

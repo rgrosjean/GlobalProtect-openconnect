@@ -21,6 +21,9 @@ public:
     void setOsVersion(QString osVersion);
     QString osVersion();
 
+    void setExternalBrowser(bool externalBrowser);
+    bool externalBrowser();
+
 private:
     Ui::SettingsDialog *ui;
 };

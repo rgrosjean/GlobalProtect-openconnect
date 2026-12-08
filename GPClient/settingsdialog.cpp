@@ -32,3 +32,13 @@ void SettingsDialog::setOsVersion(QString osVersion) {
 QString SettingsDialog::osVersion() {
     return ui->osVersionInput->text();
 }
+
+void SettingsDialog::setExternalBrowser(bool externalBrowser)
+{
+    ui->externalBrowserInput->setChecked(externalBrowser);
+}
+
+bool SettingsDialog::externalBrowser()
+{
+    return ui->externalBrowserInput->isChecked();
+}

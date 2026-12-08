@@ -33,6 +33,29 @@ private slots:
 
         QCOMPARE(loginbrowser::isCallbackUrl(argument), callback);
     }
+
+    // The official client's values: 1 asks for a login in the External Browser,
+    // -10 (Portal) and 0 (Gateway) for one in the embedded browser.
+    void preloginDefaultBrowser_data()
+    {
+        QTest::addColumn<loginbrowser::PreloginTarget>("target");
+        QTest::addColumn<bool>("externalBrowser");
+        QTest::addColumn<QString>("value");
+
+        QTest::newRow("Portal, External Browser") << loginbrowser::PreloginTarget::Portal << true << "1";
+        QTest::newRow("Gateway, External Browser") << loginbrowser::PreloginTarget::Gateway << true << "1";
+        QTest::newRow("Portal, embedded browser") << loginbrowser::PreloginTarget::Portal << false << "-10";
+        QTest::newRow("Gateway, embedded browser") << loginbrowser::PreloginTarget::Gateway << false << "0";
+    }
+
+    void preloginDefaultBrowser()
+    {
+        QFETCH(loginbrowser::PreloginTarget, target);
+        QFETCH(bool, externalBrowser);
+        QFETCH(QString, value);
+
+        QCOMPARE(loginbrowser::preloginDefaultBrowser(target, externalBrowser), value);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestLoginBrowser)
