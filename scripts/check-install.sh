@@ -34,8 +34,16 @@ for reason in connect disconnect; do
         sh -n "$hook" || fail "vpnc-script hook $name in $reason.d is not valid sh"
     done
 done
-hook="$destdir/etc/vpnc/attempt-reconnect.d/gpservice-routes"
-[ -f "$hook" ] || fail "vpnc-script hook gpservice-routes not installed in attempt-reconnect.d"
+# vpnc-script calls set_vpngateway_route on connect and before each reconnect
+# attempt, and sources only that reason's hooks: a hook that redefines it must be
+# installed for both.
+for hook in GPService/vpnc/*; do
+    grep -q '^[[:space:]]*set_vpngateway_route()' "$hook" || continue
+    for reason in connect attempt-reconnect; do
+        [ -f "$destdir/etc/vpnc/$reason.d/$(basename "$hook")" ] ||
+            fail "$(basename "$hook") redefines set_vpngateway_route but is not installed in $reason.d"
+    done
+done
 
 nm_conf="$destdir/usr/lib/NetworkManager/conf.d/90-gpservice.conf"
 [ -f "$nm_conf" ] || fail "NetworkManager drop-in not installed"
