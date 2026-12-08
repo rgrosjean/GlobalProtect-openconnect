@@ -12,6 +12,7 @@
 
 class QWebEngineProfile;
 #include "gpgateway.h"
+#include "loginbrowser.h"
 
 
 const QString UA = "PAN GlobalProtect";
@@ -53,14 +54,14 @@ namespace gpclient {
         // (e.g. Microsoft) remembers the account between runs.
         QWebEngineProfile* webProfile();
 
-        // Send a prelogin request advertising CAS support (Cloud Authentication Service)
-        // with the embedded browser. defaultBrowser is "-10" for the portal, "0" for a gateway.
+        // Send a prelogin request advertising CAS support (Cloud Authentication Service).
+        // defaultBrowser comes from loginbrowser::preloginDefaultBrowser.
         QNetworkReply* createPreloginRequest(const QString &url, const QString &defaultBrowser, const QString &clientos);
 
         namespace settings {
 
             extern QSettings *_settings;
-            static const QStringList reservedKeys {"extraArgs", "clientos", "os-version", "client-version", "host-id", "insecure-tls"};
+            static const QStringList reservedKeys {"extraArgs", "clientos", "os-version", "client-version", "host-id", "insecure-tls", loginbrowser::SETTING_KEY};
 
             QVariant get(const QString &key, const QVariant &defaultValue = QVariant());
             QStringList get_all(const QString &key, const QVariant &defaultValue = QVariant());

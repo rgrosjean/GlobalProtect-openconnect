@@ -37,6 +37,8 @@ private:
     GatewayAuthenticatorParams params;
     QString preloginUrl;
     QString loginUrl;
+    // "Log in with the default browser", read once per Connect
+    const bool externalBrowser;
 
     StandardLoginWindow *standardLoginWindow { nullptr };
     ChallengeDialog *challengeDialog { nullptr };

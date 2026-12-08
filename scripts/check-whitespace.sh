@@ -4,12 +4,18 @@
 # lines are checked, since existing code keeps its own formatting.
 #
 # Usage: ./scripts/check-whitespace.sh [base]   (default base: origin/main)
+#        ./scripts/check-whitespace.sh --staged (the lines about to be committed;
+#                                                run by the pre-commit hook in scripts/hooks)
 
 cd "$(dirname "$0")/.."
 
-base=${1:-origin/main}
+if [ "$1" = --staged ]; then
+    range=(--cached)
+else
+    range=("${1:-origin/main}...HEAD")
+fi
 
-git diff --unified=0 --no-color "$base"...HEAD -- \
+git diff --unified=0 --no-color "${range[@]}" -- \
     '*.cpp' '*.h' '*.sh' '*.cmake' '*CMakeLists.txt' |
 awk '
     /^\+\+\+ / { file = substr($0, 7); next }

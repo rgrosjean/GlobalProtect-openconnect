@@ -6,6 +6,12 @@
 
 cd "$(dirname "$0")/.."
 
+# Use the repo's git hooks (scripts/hooks), unless another hooks folder is set.
+if [ -z "$CI" ] && [ -d .git ] && [ -z "$(git config core.hooksPath)" ]; then
+    git config core.hooksPath scripts/hooks
+    echo "Git hooks: scripts/hooks (pre-commit checks the staged whitespace)"
+fi
+
 build() {
     ./cmakew -B build \
         -DCMAKE_BUILD_TYPE=Release \
