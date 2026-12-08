@@ -45,7 +45,7 @@ Download `globalprotect-openconnect-qt_<version>_amd64.deb` from the [Releases p
 sudo apt install ./globalprotect-openconnect-qt_*_amd64.deb
 ```
 
-The package replaces upstream's `globalprotect-openconnect` package if it is installed. To update, install a newer `.deb` the same way. When no Tunnel is up, an update restarts the GPService service so the new version takes over at once. When a Tunnel is up, the update leaves GPService running so the Tunnel stays up, and says so; the new version takes over at the next reboot, or after `sudo systemctl restart gpservice` once disconnected.
+The package replaces upstream's `globalprotect-openconnect` package if it is installed. It also removes Palo Alto's official client (package `globalprotect`): both clients would fight over the Tunnel's routes and DNS. To update, install a newer `.deb` the same way. When no Tunnel is up, an update restarts the GPService service so the new version takes over at once. When a Tunnel is up, the update leaves GPService running so the Tunnel stays up, and says so; the new version takes over at the next reboot, or after `sudo systemctl restart gpservice` once disconnected.
 
 To build the package yourself, install `dpkg-dev` and the `Build-Depends` listed in `debian/control`, then run `./scripts/package.sh`. The package is written to `artifacts/`.
 

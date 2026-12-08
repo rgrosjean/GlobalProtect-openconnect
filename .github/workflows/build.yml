@@ -79,10 +79,20 @@ jobs:
         with:
           name: deb
 
+      # A dummy "globalprotect" stands in for Palo Alto's client, which the
+      # package must remove.
       - name: Install package
         run: |
           apt-get update
+          mkdir -p dummy/DEBIAN
+          printf 'Package: globalprotect\nVersion: 6.2.1-276\nArchitecture: all\nMaintainer: CI <ci@example.invalid>\nDescription: dummy\n' >dummy/DEBIAN/control
+          dpkg-deb --build dummy globalprotect.deb
+          dpkg -i globalprotect.deb
           DEBIAN_FRONTEND=noninteractive apt-get install -y ./globalprotect-openconnect-qt_*_amd64.deb
+          if dpkg -s globalprotect >/dev/null 2>&1; then
+            echo "globalprotect is still installed"
+            exit 1
+          fi
 
       - name: Check installed package
         run: |
@@ -92,6 +102,7 @@ jobs:
           for reason in connect attempt-reconnect disconnect; do
             test -f /etc/vpnc/$reason.d/gpservice-routes
           done
+          dpkg-deb -f ./globalprotect-openconnect-qt_*_amd64.deb Conflicts | tr ',' '\n' | grep -qx ' *globalprotect *'
 
       # The container runs no systemd: fake systemctl, deb-systemd-invoke and pgrep
       # report a running gpservice without openconnect, and log what postinst asks.
