@@ -12,7 +12,8 @@ override_dh_auto_test:
 
 # GPService runs openconnect: restarting it on upgrade would drop the user's
 # Tunnel. --no-stop-on-upgrade alone still restarts it after the upgrade;
-# --no-restart-after-upgrade leaves it running. The new version takes over at the
-# next service restart or reboot.
+# --no-restart-after-upgrade leaves it running. debian/postinst then restarts it
+# when no Tunnel is up; otherwise the new version takes over at the next service
+# restart or reboot.
 override_dh_installsystemd:
 	dh_installsystemd --no-restart-after-upgrade

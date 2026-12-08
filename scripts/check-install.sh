@@ -28,9 +28,21 @@ gp_conf="$destdir/etc/gpservice/gp.conf"
 grep -q '^openconnect-args=.*--interface=gpd0' "$gp_conf" || fail "gp.conf must start the Tunnel on gpd0"
 
 for reason in connect disconnect; do
-    hook="$destdir/etc/vpnc/$reason.d/gpservice-resolved"
-    [ -f "$hook" ] || fail "vpnc-script hook not installed in $reason.d"
-    sh -n "$hook" || fail "vpnc-script hook in $reason.d is not valid sh"
+    for name in gpservice-resolved gpservice-routes; do
+        hook="$destdir/etc/vpnc/$reason.d/$name"
+        [ -f "$hook" ] || fail "vpnc-script hook $name not installed in $reason.d"
+        sh -n "$hook" || fail "vpnc-script hook $name in $reason.d is not valid sh"
+    done
+done
+# vpnc-script calls set_vpngateway_route on connect and before each reconnect
+# attempt, and sources only that reason's hooks: a hook that redefines it must be
+# installed for both.
+for hook in GPService/vpnc/*; do
+    grep -q '^[[:space:]]*set_vpngateway_route()' "$hook" || continue
+    for reason in connect attempt-reconnect; do
+        [ -f "$destdir/etc/vpnc/$reason.d/$(basename "$hook")" ] ||
+            fail "$(basename "$hook") redefines set_vpngateway_route but is not installed in $reason.d"
+    done
 done
 
 nm_conf="$destdir/usr/lib/NetworkManager/conf.d/90-gpservice.conf"

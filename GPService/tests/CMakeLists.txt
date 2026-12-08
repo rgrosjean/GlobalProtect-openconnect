@@ -7,11 +7,18 @@ add_test(NAME tst_vpnc_resolved
             ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-resolved)
 set_tests_properties(tst_vpnc_resolved PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
-# Tests for the vpnc-script hook that removes every route to the Gateway on disconnect.
+# Tests for the vpnc-script hook that pins the route to the Gateway on connect and
+# removes every route to the Gateway on disconnect.
 add_test(NAME tst_vpnc_routes
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tst_vpnc_routes.sh
             ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-routes)
 set_tests_properties(tst_vpnc_routes PROPERTIES TIMEOUT 60)
+
+# Tests that the package restarts gpservice after an upgrade only when no Tunnel is up.
+add_test(NAME tst_postinst
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tst_postinst.sh
+            ${CMAKE_SOURCE_DIR}/debian/postinst)
+set_tests_properties(tst_postinst PROPERTIES TIMEOUT 60)
 
 find_package(Qt6 QUIET COMPONENTS Test)
 if (NOT Qt6Test_FOUND)

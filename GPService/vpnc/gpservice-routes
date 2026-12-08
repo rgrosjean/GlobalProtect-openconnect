@@ -1,17 +1,109 @@
 # Installed by GlobalProtect-openconnect. vpnc-script sources this hook on
-# disconnect, before it removes the Tunnel's routes.
+# connect, before it adds the Tunnel's routes, before each reconnect attempt, and
+# on disconnect, before it removes the Tunnel's routes.
+# vpnc-script sets IPROUTE, route_syntax_del, TUNDEV and VPNGATEWAY:
+# shellcheck shell=sh disable=SC2154
 #
 # On connect vpnc-script adds a host route to the Gateway through every route that
 # covers its address, for example one through the LAN and one through another VPN
-# (GoodAccess sends 0.0.0.0/1 and 128.0.0.0/1 through tun0). On disconnect it
-# deletes only one of them, and the others stay behind. At the next connect a
-# leftover route sends the login and the ESP handshake one way, then the new route
-# with a lower metric sends the Tunnel another: the Gateway sees the session move
-# to another address, stops answering ESP after about 20 seconds and refuses the
-# HTTPS fallback. For the GlobalProtect Tunnel (gpd0) every host route to the
-# Gateway is deleted.
+# (GoodAccess sends 0.0.0.0/1 and 128.0.0.0/1 through tun0), and the lowest
+# metric wins. When that differs from the path the login and the ESP handshake
+# used, for example because a host route to the Gateway was left behind by an
+# earlier Tunnel, the Gateway sees the session move to another address, stops
+# answering ESP after about 20 seconds and refuses the HTTPS fallback. For the
+# GlobalProtect Tunnel (gpd0) the route to the Gateway is pinned to the path the
+# handshake used: the one "ip route get" reports before the Tunnel's routes
+# exist. Every other host route to the Gateway is deleted.
+#
+# On disconnect vpnc-script deletes only one host route to the Gateway. For gpd0
+# every host route to the Gateway is deleted, so none is left for the next
+# connect.
 
 if [ "$TUNDEV" = gpd0 ] && [ -n "$IPROUTE" ]; then
+    # Prints the given attributes of a route ($2, for example "via dev"), in the
+    # route's order: "via 192.168.1.1 dev wlan0", or "dev wlan0" for a route
+    # without a gateway.
+    gpservice_route_fields() {
+        echo "$1" | awk -v names=" $2 " '{
+            fields = ""
+            for (i = 2; i < NF; i++)
+                if (index(names, " " $i " "))
+                    fields = fields (fields == "" ? "" : " ") $i " " $(i + 1)
+            print fields
+            exit
+        }'
+    }
+
+    # Prints the route to the Gateway the kernel would pick without the Tunnel's
+    # routes: of the routes that cover the Gateway and do not go through TUNDEV,
+    # the one with the longest prefix, then the lowest metric.
+    gpservice_route_outside_tunnel() {
+        $IPROUTE $gpservice_family route show to "$VPNGATEWAY" root "$gpservice_root" |
+            awk -v tundev="$TUNDEV" '{
+                for (i = 2; i < NF; i++)
+                    if ($i == "dev" && $(i + 1) == tundev)
+                        next
+                if ($1 == "default")
+                    length_ = 0
+                else if (index($1, "/"))
+                    length_ = substr($1, index($1, "/") + 1) + 0
+                else
+                    length_ = 999
+                metric = 0
+                for (i = 2; i < NF; i++)
+                    if ($i == "metric")
+                        metric = $(i + 1) + 0
+                if (best == "" || length_ > best_length || (length_ == best_length && metric < best_metric)) {
+                    best = $0
+                    best_length = length_
+                    best_metric = metric
+                }
+            }
+            END { if (best != "") print best }'
+    }
+
+    set_vpngateway_route() {
+        case "$VPNGATEWAY" in
+            *:*) gpservice_family=-6 gpservice_root=::/0 ;;
+            *) gpservice_family=-4 gpservice_root=0/0 ;;
+        esac
+        gpservice_path=$(gpservice_route_fields "$($IPROUTE $gpservice_family route get "$VPNGATEWAY" 2>/dev/null)" "via dev")
+        # vpnc-script also calls this before a reconnect attempt, while the
+        # Tunnel's routes exist. If the pinned route went away with its interface,
+        # "ip route get" answers through the Tunnel: never send the Tunnel through
+        # itself.
+        case " $gpservice_path " in
+            *" dev $TUNDEV "*)
+                gpservice_path=$(gpservice_route_fields "$(gpservice_route_outside_tunnel)" "via dev")
+                ;;
+        esac
+        if [ -n "$gpservice_path" ]; then
+            gpservice_routes=$($IPROUTE $gpservice_family route show to "$VPNGATEWAY" root "$gpservice_root" |
+                awk -v gateway="$VPNGATEWAY" '$1 == gateway')
+            gpservice_pinned=
+            while read -r gpservice_route; do
+                [ -n "$gpservice_route" ] || continue
+                if [ -z "$gpservice_pinned" ] && [ "$(gpservice_route_fields "$gpservice_route" "via dev")" = "$gpservice_path" ]; then
+                    gpservice_pinned=1
+                else
+                    # Only the attributes that select the route: "ip route del"
+                    # refuses flags such as "linkdown" that "ip route show" prints.
+                    # The attributes are split into words on purpose.
+                    # shellcheck disable=SC2046
+                    $IPROUTE $gpservice_family route $route_syntax_del "$VPNGATEWAY" \
+                        $(gpservice_route_fields "$gpservice_route" "via dev metric") 2>/dev/null
+                fi
+            done <<EOF
+$gpservice_routes
+EOF
+            if [ -z "$gpservice_pinned" ]; then
+                $IPROUTE $gpservice_family route add "$VPNGATEWAY" $gpservice_path 2>/dev/null
+            fi
+        fi
+        $IPROUTE $gpservice_family route flush cache 2>/dev/null
+        unset gpservice_family gpservice_root gpservice_path gpservice_routes gpservice_pinned gpservice_route
+    }
+
     del_vpngateway_route() {
         # Each call deletes one route; the bound only guards against a looping "ip".
         for gpservice_route in 1 2 3 4 5 6 7 8 9 10; do

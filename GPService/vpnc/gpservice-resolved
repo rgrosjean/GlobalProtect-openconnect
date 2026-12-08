@@ -1,5 +1,7 @@
 # Installed by GlobalProtect-openconnect. vpnc-script sources this hook on connect
 # and disconnect, before it sets or restores the DNS servers.
+# The variables it sets are read by vpnc-script:
+# shellcheck shell=sh disable=SC2034
 #
 # vpnc-script gives the VPN's DNS servers to systemd-resolved only when the hosts
 # line of /etc/nsswitch.conf lists "resolve", which Ubuntu's does not. Otherwise

@@ -14,3 +14,24 @@ if [ "$1" = configure ]; then
 fi
 
 #DEBHELPER#
+
+# Succeeds when a Tunnel may be up: the gpd0 interface exists, or openconnect runs
+# as a child of gpservice. When systemctl or pgrep fails to answer it cannot tell
+# and says yes, so the Tunnel is never dropped.
+gpservice_tunnel_up() {
+    ip link show gpd0 >/dev/null 2>&1 && return 0
+    mainpid=$(systemctl show --property=MainPID --value gpservice.service 2>/dev/null) || return 0
+    [ -n "$mainpid" ] && [ "$mainpid" != 0 ] || return 1
+    command -v pgrep >/dev/null || return 0
+    pgrep -x -P "$mainpid" openconnect >/dev/null
+}
+
+# debian/rules leaves gpservice running on upgrade so the Tunnel stays up. Without
+# a Tunnel nothing is lost: restart it so the new version takes over now.
+if [ "$1" = configure ] && [ -n "$2" ] && systemctl is-active --quiet gpservice.service 2>/dev/null; then
+    if gpservice_tunnel_up; then
+        echo "gpservice keeps running the previous version to keep the Tunnel up. After you disconnect, run \"sudo systemctl restart gpservice\" (or reboot) so the new version takes over."
+    else
+        deb-systemd-invoke restart gpservice.service >/dev/null || true
+    fi
+fi

@@ -22,7 +22,8 @@ Depends: ${shlibs:Depends},
          openconnect,
          qt6-svg-plugins
 Recommends: systemd-resolved
-Conflicts: globalprotect-openconnect
+Conflicts: globalprotect-openconnect,
+           globalprotect
 Replaces: globalprotect-openconnect
 Description: GlobalProtect VPN client (Qt GUI) based on OpenConnect
  A Qt client for GlobalProtect VPNs. gpclient logs in to the Portal and
