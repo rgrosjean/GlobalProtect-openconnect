@@ -89,6 +89,9 @@ jobs:
           test $(ldd /usr/bin/gpclient /usr/bin/gpservice | grep 'not found' | wc -l) -eq 0
           test -f /usr/lib/systemd/system/gpservice.service
           grep -qx /etc/gpservice/gp.conf /var/lib/dpkg/info/globalprotect-openconnect-qt.conffiles
+          for reason in connect attempt-reconnect disconnect; do
+            test -f /etc/vpnc/$reason.d/gpservice-routes
+          done
 
       - name: Lintian (report only)
         run: |
