@@ -93,6 +93,33 @@ jobs:
             test -f /etc/vpnc/$reason.d/gpservice-routes
           done
 
+      # The container runs no systemd: fake systemctl, deb-systemd-invoke and pgrep
+      # report a running gpservice without openconnect, and log what postinst asks.
+      # dpkg -i, unlike apt, also configures the package again when the build has
+      # the same version as the previous release.
+      - name: Upgrade over the previous release without a Tunnel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y curl
+          url=$(curl -sfL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" |
+            grep -o '"browser_download_url": *"[^"]*_amd64\.deb"' | cut -d'"' -f4)
+          test -n "$url" || { echo "No .deb in the latest release"; exit 1; }
+          mkdir previous
+          curl -sfL -o previous/previous.deb "$url"
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades ./previous/previous.deb
+          for command in systemctl deb-systemd-invoke pgrep; do
+            printf '#!/bin/sh\necho "%s $*" >>/tmp/fake.log\n' "$command" >/usr/local/bin/$command
+          done
+          printf '[ "$1" = show ] && echo 4242\nexit 0\n' >>/usr/local/bin/systemctl
+          echo 'exit 1' >>/usr/local/bin/pgrep
+          chmod +x /usr/local/bin/systemctl /usr/local/bin/deb-systemd-invoke /usr/local/bin/pgrep
+          dpkg -i ./globalprotect-openconnect-qt_*_amd64.deb
+          cat /tmp/fake.log
+          grep -qx "deb-systemd-invoke restart gpservice.service" /tmp/fake.log
+          rm /usr/local/bin/systemctl /usr/local/bin/deb-systemd-invoke /usr/local/bin/pgrep
+
       - name: Lintian (report only)
         run: |
           DEBIAN_FRONTEND=noninteractive apt-get install -y lintian

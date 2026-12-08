@@ -14,6 +14,12 @@ add_test(NAME tst_vpnc_routes
             ${CMAKE_SOURCE_DIR}/GPService/vpnc/gpservice-routes)
 set_tests_properties(tst_vpnc_routes PROPERTIES TIMEOUT 60)
 
+# Tests that the package restarts gpservice after an upgrade only when no Tunnel is up.
+add_test(NAME tst_postinst
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tst_postinst.sh
+            ${CMAKE_SOURCE_DIR}/debian/postinst)
+set_tests_properties(tst_postinst PROPERTIES TIMEOUT 60)
+
 find_package(Qt6 QUIET COMPONENTS Test)
 if (NOT Qt6Test_FOUND)
     message(WARNING "Qt6 Test not found, the GPService tests are not built")
