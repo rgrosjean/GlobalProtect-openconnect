@@ -4,14 +4,17 @@
 #include <QtCore/QUrl>
 #include <QtWebEngineCore/QWebEngineUrlSchemeHandler>
 
+#include "loginbrowser.h"
+
 // Catches the "globalprotectcallback:" URL that ends a CAS (Cloud Authentication
-// Service) login, so the embedded browser does not hand it to the desktop.
+// Service) login, so the embedded browser does not hand it to the desktop. The same
+// URL from the External Browser reaches notify() through the desktop and main.cpp.
 class GPCallbackHandler : public QWebEngineUrlSchemeHandler
 {
     Q_OBJECT
 
 public:
-    static constexpr const char *SCHEME = "globalprotectcallback";
+    static constexpr const char *SCHEME = loginbrowser::CALLBACK_SCHEME;
 
     static GPCallbackHandler *instance();
 

@@ -37,6 +37,13 @@ void GPCallbackHandler::requestStarted(QWebEngineUrlRequestJob *job)
 
 void GPCallbackHandler::notify(const QUrl &url)
 {
-    LOGI << "Received the " << SCHEME << " URL";
+    LOGI << "Received the " << SCHEME << " URL " << gpclient::helper::redact(url.toString());
+
+    // A login that waits for the result listens to callbackReceived. Without one, the
+    // URL is stale or crafted: it never starts a Connect.
+    if (!isSignalConnected(QMetaMethod::fromSignal(&GPCallbackHandler::callbackReceived))) {
+        LOGI << "No login is waiting, ignoring the " << SCHEME << " URL";
+        return;
+    }
     emit callbackReceived(url);
 }

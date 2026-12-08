@@ -93,6 +93,16 @@ target_link_libraries(tst_clientos Qt6::Test Qt6::Core)
 add_test(NAME tst_clientos COMMAND tst_clientos)
 set_tests_properties(tst_clientos PROPERTIES TIMEOUT 60)
 
+# Tests for the pure parts of the External Browser login.
+add_executable(tst_loginbrowser
+    tst_loginbrowser.cpp
+    ../loginbrowser.cpp
+)
+target_include_directories(tst_loginbrowser PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_loginbrowser Qt6::Test Qt6::Core)
+add_test(NAME tst_loginbrowser COMMAND tst_loginbrowser)
+set_tests_properties(tst_loginbrowser PROPERTIES TIMEOUT 60)
+
 # Tests that the client log folder and files are private to the user.
 add_executable(tst_privatelog
     tst_privatelog.cpp

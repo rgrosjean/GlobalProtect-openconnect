@@ -24,6 +24,7 @@ add_executable(gpclient
     gatewayauthenticatorparams.cpp
     gpgateway.cpp
     gphelper.cpp
+    loginbrowser.cpp
     loginparams.cpp
     main.cpp
     privatelog.cpp
