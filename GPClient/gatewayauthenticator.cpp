@@ -131,6 +131,7 @@ void GatewayAuthenticator::normalAuth(QString labelUsername, QString labelPasswo
     connect(standardLoginWindow, &StandardLoginWindow::rejected, this, &GatewayAuthenticator::onLoginWindowRejected);
     connect(standardLoginWindow, &StandardLoginWindow::finished, this, &GatewayAuthenticator::onLoginWindowFinished);
 
+    emit loginPrompted();
     standardLoginWindow->show();
 }
 
@@ -174,6 +175,8 @@ void GatewayAuthenticator::samlAuth(QString samlMethod, QString samlRequest, QSt
         this->onLoginWindowRejected();
         loginWindow->deleteLater();
     });
+
+    connect(loginWindow, &SAMLLoginWindow::shown, this, &GatewayAuthenticator::loginPrompted);
 
     loginWindow->login(samlMethod, samlRequest, preloginUrl);
 }
@@ -234,5 +237,6 @@ void GatewayAuthenticator::showChallenge(const QString &responseText)
         challengeDialog = nullptr;
     });
 
+    emit loginPrompted();
     challengeDialog->show();
 }

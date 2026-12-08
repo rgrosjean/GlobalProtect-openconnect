@@ -14,6 +14,7 @@
 #include <QtWidgets/QPushButton>
 
 #include "connectionview.h"
+#include "dropreconnect.h"
 #include "portalconfigresponse.h"
 #include "savedcookie.h"
 #include "servicerestart.h"
@@ -85,6 +86,9 @@ private slots:
     void onServiceOwnerLost();
     void onServiceOwnerGained();
 
+    void onDropReconnectTimeout();
+    void onLoginPrompted();
+
 private:
     Ui::GPClient *ui;
     IVpn *vpn;
@@ -123,6 +127,11 @@ private:
     bool serviceHasOwner { false };  // the GPService name has an owner on the system bus
     ConnectStart connectStart { ConnectStart::User };  // who started the current Connect flow
 
+    // The reconnect after openconnect exited on its own while the Tunnel was up (see
+    // dropreconnect.h). The timer runs while the window waits for the next attempt.
+    QTimer *dropReconnectTimer;
+    DropReconnect dropReconnect;
+
     bool isQuickConnect { false };
     PortalConfigResponse portalConfig;
 
@@ -152,6 +161,10 @@ private:
     qint64 tunnelSeconds() const;
     void switchGateway(const QString &name);
     void connectOrDisconnect(ConnectStart start);
+    void startConnect(ConnectStart start);
+    bool waitForNextAttempt();
+    void stopDropReconnect();
+    void showConnectError(const QString &message, const QString &details);
     void showView(VisibleView view);
 
     void portalLogin();

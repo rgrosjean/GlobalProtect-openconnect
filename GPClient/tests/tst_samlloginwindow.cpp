@@ -71,6 +71,20 @@ private slots:
 
         delete window;
     }
+
+    // A SAML login that completes without the window is no login prompt: only a
+    // shown window stops the reconnect after a drop (see dropreconnect.h).
+    void reportsWhenTheWindowIsShown()
+    {
+        auto *window = new SAMLLoginWindow;
+        QSignalSpy shownSpy(window, &SAMLLoginWindow::shown);
+        QCOMPARE(shownSpy.count(), 0);
+
+        window->show();
+
+        QCOMPARE(shownSpy.count(), 1);
+        delete window;
+    }
 };
 
 int main(int argc, char *argv[])

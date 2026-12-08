@@ -47,6 +47,12 @@ SAMLLoginWindow::~SAMLLoginWindow()
     delete webView.data();
 }
 
+void SAMLLoginWindow::showEvent(QShowEvent *event)
+{
+    QDialog::showEvent(event);
+    emit shown();
+}
+
 void SAMLLoginWindow::closeEvent(QCloseEvent *event)
 {
     event->accept();
