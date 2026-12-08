@@ -103,6 +103,16 @@ target_link_libraries(tst_loginbrowser Qt6::Test Qt6::Core)
 add_test(NAME tst_loginbrowser COMMAND tst_loginbrowser)
 set_tests_properties(tst_loginbrowser PROPERTIES TIMEOUT 60)
 
+# Tests for the page that hands a POST login to the External Browser.
+add_executable(tst_loginpageserver
+    tst_loginpageserver.cpp
+    ../loginpageserver.cpp
+)
+target_include_directories(tst_loginpageserver PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_loginpageserver Qt6::Test Qt6::Core Qt6::Network)
+add_test(NAME tst_loginpageserver COMMAND tst_loginpageserver)
+set_tests_properties(tst_loginpageserver PROPERTIES TIMEOUT 60)
+
 # Tests that the client log folder and files are private to the user.
 add_executable(tst_privatelog
     tst_privatelog.cpp
@@ -121,6 +131,7 @@ set_tests_properties(tst_privatelog PROPERTIES TIMEOUT 60)
 add_executable(tst_samlloginwindow
     tst_samlloginwindow.cpp
     ../samlloginwindow.cpp
+    ../loginpageserver.cpp
     ../enhancedwebview.cpp
     ../enhancedwebpage.cpp
     ../cdpcommand.cpp

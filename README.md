@@ -106,7 +106,7 @@ The login then runs in the External Browser, your default desktop browser, and u
 The client shows "Finish signing in in your browser" until the browser hands the result back: Open again opens the login page again, Cancel ends the Connect.
 
 The Portal has to support it.
-If the Portal answers with a login form to post rather than a login page, the client says it does not support it.
+When the Portal answers with a login form rather than a login page, the client hands the form to the browser from `127.0.0.1` while it waits.
 If the browser finishes the login but never returns to gpclient, your Portal does not: cancel and turn the setting off.
 The setting applies to every Portal and Gateway, also with `--now` and `--json`, and `gpclient --reset` keeps it.
 

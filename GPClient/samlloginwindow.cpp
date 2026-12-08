@@ -12,6 +12,7 @@
 #include "samlloginwindow.h"
 #include "gpcallbackhandler.h"
 #include "gphelper.h"
+#include "loginpageserver.h"
 
 SAMLLoginWindow::SAMLLoginWindow(Browser browser, QWidget *parent)
     : QDialog(parent)
@@ -93,17 +94,20 @@ void SAMLLoginWindow::setUpExternalBrowserWait()
 // long. The user ends the wait with Cancel.
 void SAMLLoginWindow::loginInExternalBrowser(const QString &samlMethod, const QString &samlRequest)
 {
-    // A POST login is a form to post, which the External Browser cannot be handed:
-    // a page written to /tmp is out of reach of a snap or Flatpak browser.
     if (samlMethod == "POST") {
-        LOGE << "The Portal or Gateway sent a POST login, which the External Browser cannot run";
-        failed = true;
-        emit fail("ERR001", "Your Portal does not support logging in with the default browser. "
-                            "Turn off \"Log in with the default browser\" in Settings.");
-        return;
+        // A form that posts itself to the identity provider: the External Browser
+        // loads it from 127.0.0.1, as long as this window waits.
+        auto *pageServer = new LoginPageServer(this);
+        externalLoginUrl = pageServer->serve(samlRequest.toUtf8());
+        if (externalLoginUrl.isEmpty()) {
+            LOGE << "Could not open a local port to hand the login page to the External Browser";
+            failed = true;
+            emit fail("ERR001", "Could not hand the login page to the default browser.");
+            return;
+        }
+    } else {
+        externalLoginUrl = QUrl(samlRequest);
     }
-
-    externalLoginUrl = QUrl(samlRequest);
     openExternalLoginUrl();
     show();
 }
