@@ -18,6 +18,7 @@
 #include "aboutinfo.h"
 #include "version.h"
 #include "gphelper.h"
+#include "loginbrowser.h"
 #include "ui_gpclient.h"
 #include "portalauthenticator.h"
 #include "gatewayauthenticator.h"
@@ -161,6 +162,7 @@ void GPClient::openSettings()
 {
     settingsDialog->setClientos(clientos());
     settingsDialog->setOsVersion(settings::get("os-version", QSysInfo::prettyProductName()).toString());
+    settingsDialog->setExternalBrowser(settings::get(loginbrowser::SETTING_KEY, false).toBool());
     settingsDialog->show();
 }
 
@@ -168,6 +170,7 @@ void GPClient::onSettingsAccepted()
 {
     settings::save("clientos", settingsDialog->clientos());
     settings::save("os-version", settingsDialog->osVersion());
+    settings::save(loginbrowser::SETTING_KEY, settingsDialog->externalBrowser());
 }
 
 void GPClient::on_connectButton_clicked()

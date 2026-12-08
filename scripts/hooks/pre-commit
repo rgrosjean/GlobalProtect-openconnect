@@ -1,0 +1,5 @@
+#!/bin/bash -e
+# Check the staged lines against .editorconfig before they are committed, as CI does
+# for the branch. ./scripts/build.sh points git at this folder (core.hooksPath).
+
+exec "$(git rev-parse --show-toplevel)/scripts/check-whitespace.sh" --staged

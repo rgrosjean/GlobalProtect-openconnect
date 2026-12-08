@@ -49,6 +49,8 @@ private:
     PreloginResponse preloginResponse;
 
     bool isAutoLogin{ false };
+    // "Log in with the default browser", read once per Connect
+    const bool externalBrowser;
 
     StandardLoginWindow *standardLoginWindow { nullptr };
 

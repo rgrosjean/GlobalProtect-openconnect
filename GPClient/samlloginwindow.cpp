@@ -1,4 +1,8 @@
 #include <QtCore/QUrlQuery>
+#include <QtGui/QDesktopServices>
+#include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWebEngineCore/QWebEngineProfile>
 #include <QtWebEngineWidgets/QWebEngineView>
@@ -8,13 +12,22 @@
 #include "samlloginwindow.h"
 #include "gpcallbackhandler.h"
 #include "gphelper.h"
+#include "loginpageserver.h"
 
-SAMLLoginWindow::SAMLLoginWindow(QWidget *parent)
+SAMLLoginWindow::SAMLLoginWindow(Browser browser, QWidget *parent)
     : QDialog(parent)
-    , webView(new EnhancedWebView(this))
+    , browser(browser)
+    , webView(browser == Browser::Embedded ? new EnhancedWebView(this) : nullptr)
 {
     setWindowTitle("GlobalProtect Login");
     setModal(true);
+    connect(GPCallbackHandler::instance(), &GPCallbackHandler::callbackReceived, this, &SAMLLoginWindow::onCallbackReceived);
+
+    if (browser == Browser::External) {
+        setUpExternalBrowserWait();
+        return;
+    }
+
     resize(700, 760);
 
     QVBoxLayout *verticalLayout = new QVBoxLayout(this);
@@ -25,7 +38,6 @@ SAMLLoginWindow::SAMLLoginWindow(QWidget *parent)
     webView->initialize();
     connect(webView, &EnhancedWebView::responseReceived, this, &SAMLLoginWindow::onResponseReceived);
     connect(webView, &EnhancedWebView::loadFinished, this, &SAMLLoginWindow::onLoadFinished);
-    connect(GPCallbackHandler::instance(), &GPCallbackHandler::callbackReceived, this, &SAMLLoginWindow::onCallbackReceived);
 
     // Show the login window automatically when exceeds the MAX_WAIT_TIME
     QTimer::singleShot(MAX_WAIT_TIME, this, [this]() {
@@ -59,8 +71,77 @@ void SAMLLoginWindow::closeEvent(QCloseEvent *event)
     reject();
 }
 
+void SAMLLoginWindow::setUpExternalBrowserWait()
+{
+    auto *layout = new QVBoxLayout(this);
+    layout->setSpacing(14);
+    layout->setContentsMargins(20, 20, 20, 16);
+
+    auto *message = new QLabel("Finish signing in in your browser.", this);
+    message->setWordWrap(true);
+    layout->addWidget(message);
+
+    auto *buttons = new QDialogButtonBox(this);
+    auto *openAgain = buttons->addButton("Open again", QDialogButtonBox::ActionRole);
+    buttons->addButton(QDialogButtonBox::Cancel);
+    layout->addWidget(buttons);
+
+    connect(openAgain, &QPushButton::clicked, this, &SAMLLoginWindow::openExternalLoginUrl);
+    connect(buttons, &QDialogButtonBox::rejected, this, &SAMLLoginWindow::reject);
+}
+
+// No timeout: a password reset or an MFA prompt in the External Browser can take
+// long. The user ends the wait with Cancel.
+void SAMLLoginWindow::loginInExternalBrowser(const QString &samlMethod, const QString &samlRequest)
+{
+    if (samlMethod == "POST") {
+        // A form that posts itself to the identity provider: the External Browser
+        // loads it from 127.0.0.1, as long as this window waits.
+        auto *pageServer = new LoginPageServer(this);
+        externalLoginUrl = pageServer->serve(samlRequest.toUtf8());
+        if (externalLoginUrl.isEmpty()) {
+            LOGE << "Could not open a local port to hand the login page to the External Browser";
+            failed = true;
+            emit fail("ERR001", "Could not hand the login page to the default browser.");
+            return;
+        }
+    } else {
+        externalLoginUrl = QUrl(samlRequest);
+    }
+    openExternalLoginUrl();
+    show();
+}
+
+void SAMLLoginWindow::openExternalLoginUrl()
+{
+    // The login URL carries no secret, but the SAML request can be long
+    LOGI << "Opening the login page in the External Browser: " << externalLoginUrl.toString().left(200);
+    if (!QDesktopServices::openUrl(externalLoginUrl)) {
+        LOGE << "The desktop could not open the External Browser";
+    }
+}
+
+// A callback already queued when the user cancels must not finish the login.
+void SAMLLoginWindow::reject()
+{
+    disconnect(GPCallbackHandler::instance(), nullptr, this, nullptr);
+    QDialog::reject();
+}
+
 void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest, const QString preloginUrl)
 {
+    if (samlMethod != "POST" && samlMethod != "REDIRECT") {
+        LOGE << "Unknown saml-auth-method expected POST or REDIRECT, got " << samlMethod;
+        failed = true;
+        emit fail("ERR001", "Unknown saml-auth-method, got " + samlMethod);
+        return;
+    }
+
+    if (browser == Browser::External) {
+        loginInExternalBrowser(samlMethod, samlRequest);
+        return;
+    }
+
     if (!webView) {
         LOGE << "The SAML login page was closed, cannot log in";
         failed = true;
@@ -72,13 +153,9 @@ void SAMLLoginWindow::login(const QString samlMethod, const QString samlRequest,
 
     if (samlMethod == "POST") {
         webView->setHtml(samlRequest, preloginUrl);
-    } else if (samlMethod == "REDIRECT") {
+    } else {
         LOGI << "Redirect to " << samlRequest;
         webView->load(samlRequest);
-    } else {
-        LOGE << "Unknown saml-auth-method expected POST or REDIRECT, got " << samlMethod;
-        failed = true;
-        emit fail("ERR001", "Unknown saml-auth-method, got " + samlMethod);
     }
 }
 

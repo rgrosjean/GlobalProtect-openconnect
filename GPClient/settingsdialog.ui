@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>488</width>
-    <height>190</height>
+    <height>220</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -74,6 +74,16 @@
       <widget class="QLineEdit" name="osVersionInput"/>
      </item>
     </layout>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="externalBrowserInput">
+     <property name="text">
+      <string>Log in with the default browser</string>
+     </property>
+     <property name="toolTip">
+      <string>Run SAML and CAS logins in your default browser, which may already be signed in to your identity provider. If the browser never returns to gpclient after the login, your Portal does not support it: turn this off.</string>
+     </property>
+    </widget>
    </item>
    <item>
     <widget class="QLabel" name="noteLabel">

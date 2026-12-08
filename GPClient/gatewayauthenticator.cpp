@@ -5,6 +5,7 @@
 
 #include "gatewayauthenticator.h"
 #include "gphelper.h"
+#include "loginbrowser.h"
 #include "loginparams.h"
 #include "preloginresponse.h"
 #include "challengedialog.h"
@@ -17,6 +18,7 @@ GatewayAuthenticator::GatewayAuthenticator(const QString& gateway, GatewayAuthen
     , params(params)
     , preloginUrl("https://" + gateway + "/ssl-vpn/prelogin.esp")
     , loginUrl("https://" + gateway + "/ssl-vpn/login.esp")
+    , externalBrowser(settings::get(loginbrowser::SETTING_KEY, false).toBool())
 {
 }
 
@@ -88,7 +90,7 @@ void GatewayAuthenticator::doAuth()
 {
     LOGI << "Perform the gateway prelogin at " << preloginUrl;
 
-    auto *reply = createPreloginRequest(preloginUrl, "0", params.clientos());
+    auto *reply = createPreloginRequest(preloginUrl, loginbrowser::preloginDefaultBrowser(loginbrowser::PreloginTarget::Gateway, externalBrowser), params.clientos());
     connect(reply, &QNetworkReply::finished, this, &GatewayAuthenticator::onPreloginFinished);
 }
 
@@ -161,7 +163,7 @@ void GatewayAuthenticator::samlAuth(QString samlMethod, QString samlRequest, QSt
 {
     LOGI << "Trying to perform SAML login with saml-method " << samlMethod;
 
-    auto *loginWindow = new SAMLLoginWindow;
+    auto *loginWindow = new SAMLLoginWindow(externalBrowser ? SAMLLoginWindow::Browser::External : SAMLLoginWindow::Browser::Embedded);
 
     connect(loginWindow, &SAMLLoginWindow::success, [this, loginWindow](const QMap<QString, QString> &samlResult) {
         this->onSAMLLoginSuccess(samlResult);

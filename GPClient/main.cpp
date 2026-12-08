@@ -1,3 +1,5 @@
+#include <cstdlib>
+
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QStandardPaths>
@@ -14,6 +16,8 @@
 #include "vpn_json.h"
 #include "enhancedwebview.h"
 #include "gpcallbackhandler.h"
+#include "gphelper.h"
+#include "loginbrowser.h"
 #include "sigwatch.h"
 #include "version.h"
 
@@ -51,7 +55,31 @@ int main(int argc, char *argv[])
 
     GPCallbackHandler::registerScheme();
 
-    SingleApplication app(argc, argv);
+    // A second gpclient runs as a secondary instance only long enough to hand its
+    // globalprotectcallback URL to the running one, or RAISE_MESSAGE (SingleApplication
+    // drops an empty message). The running one raises its window unless a waiting
+    // login takes the URL.
+    static const QByteArray RAISE_MESSAGE = "raise";
+    SingleApplication app(argc, argv, true);
+    if (app.isSecondary()) {
+        QByteArray message = RAISE_MESSAGE;
+        for (const auto &argument : app.arguments().mid(1)) {
+            if (loginbrowser::isCallbackUrl(argument)) {
+                message = argument.toUtf8();
+                break;
+            }
+        }
+        LOGI << "gpclient is already running, "
+            << (message == RAISE_MESSAGE ? "raising its window" : "handing it the " + QString(loginbrowser::CALLBACK_SCHEME) + " URL");
+        const bool sent = app.sendMessage(message, 1000);
+        if (!sent) {
+            LOGE << "Could not reach the running gpclient";
+        }
+        // Leave as SingleApplication does for a second instance, without destroying
+        // app: a secondary that returned from main() left the next gpclient unable
+        // to find the running one.
+        std::exit(sent ? EXIT_SUCCESS : EXIT_FAILURE);
+    }
     app.setQuitOnLastWindowClosed(false);
 
     GPCallbackHandler::install();
@@ -69,7 +97,16 @@ int main(int argc, char *argv[])
     });
     parser.process(app);
 
-    const auto positional = parser.positionalArguments();
+    // With no gpclient running, a globalprotectcallback URL has no login to finish.
+    QStringList positional;
+    for (const auto &argument : parser.positionalArguments()) {
+        if (loginbrowser::isCallbackUrl(argument)) {
+            LOGI << "No login is waiting, ignoring the " << loginbrowser::CALLBACK_SCHEME
+                << " URL " << gpclient::helper::redact(argument);
+        } else {
+            positional << argument;
+        }
+    }
 
     auto *vpn = parser.isSet("json") // yes it leaks, but this is cleared on exit anyway
       ? static_cast<IVpn*>(new VpnJson(nullptr)) // Print to stdout and exit
@@ -89,7 +126,15 @@ int main(int argc, char *argv[])
       w.setCurrentGateway(gw);
     }
 
-    QObject::connect(&app, &SingleApplication::instanceStarted, &w, &GPClient::activate);
+    QObject::connect(&app, &SingleApplication::receivedMessage, &w, [&w](quint32, const QByteArray &message) {
+        // A login finished in the External Browser goes on without the main window,
+        // which --json and --now never show.
+        const auto argument = QString::fromUtf8(message);
+        if (loginbrowser::isCallbackUrl(argument) && GPCallbackHandler::instance()->notify(QUrl(argument))) {
+            return;
+        }
+        w.activate();
+    });
 
     UnixSignalWatcher sigwatch;
     sigwatch.watchForSignal(SIGINT);

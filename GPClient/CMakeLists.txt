@@ -24,6 +24,8 @@ add_executable(gpclient
     gatewayauthenticatorparams.cpp
     gpgateway.cpp
     gphelper.cpp
+    loginbrowser.cpp
+    loginpageserver.cpp
     loginparams.cpp
     main.cpp
     privatelog.cpp
@@ -64,7 +66,15 @@ add_3rdparty(
     # Qt >= 6.6 defaults to POSIX shared memory, which is not removed when the
     # process dies, so a stale block makes every new instance exit silently.
     # Force System V shared memory, which is cleaned up after a crash.
-    PATCH_COMMAND sed -i "s/QNativeIpcKey( d->blockServerName )/QNativeIpcKey( d->blockServerName, QNativeIpcKey::Type::SystemV )/" singleapplication.cpp
+    # Its key is a file: put it in the runtime directory, not the current one, so a
+    # gpclient started from another directory (the browser's xdg-open handing a
+    # globalprotectcallback URL) still finds the running one.
+    # An existing build keeps the old patched source: after changing this command,
+    # delete build/GPClient/SingleApplication.
+    PATCH_COMMAND sed -i
+        -e "s|QNativeIpcKey( d->blockServerName )|QNativeIpcKey( QStandardPaths::writableLocation( QStandardPaths::RuntimeLocation ) + QLatin1Char( '/' ) + d->blockServerName, QNativeIpcKey::Type::SystemV )|"
+        -e "s|#include <QtCore/QSharedMemory>|#include <QtCore/QSharedMemory>\\n#include <QtCore/QStandardPaths>|"
+        singleapplication.cpp
     CMAKE_ARGS
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DCMAKE_CXX_FLAGS_RELEASE=${CMAKE_CXX_FLAGS_RELEASE}
