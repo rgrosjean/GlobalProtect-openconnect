@@ -83,7 +83,11 @@ void GatewayAuthenticator::onLoginFinished()
     }
 
     const auto params = gpclient::helper::parseGatewayResponse(response);
-    emit success(params.toString());
+    if (!params) {
+        emit fail("Unexpected response from the gateway login interface.");
+        return;
+    }
+    emit success(params->toString());
 }
 
 void GatewayAuthenticator::doAuth()

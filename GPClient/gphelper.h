@@ -8,6 +8,8 @@
 #include <QtNetwork/QNetworkRequest>
 #include <QtNetwork/QNetworkReply>
 
+#include <optional>
+
 #include "samlloginwindow.h"
 
 class QWebEngineProfile;
@@ -25,7 +27,9 @@ namespace gpclient {
 
         GPGateway filterPreferredGateway(QList<GPGateway> gateways, const QString ruleName);
 
-        QUrlQuery parseGatewayResponse(const QByteArray& xml);
+        // The query openconnect needs, from the arguments of a Gateway login.esp answer;
+        // none when the answer has too few arguments (an error or proxy page).
+        std::optional<QUrlQuery> parseGatewayResponse(const QByteArray& xml);
 
         void openMessageBox(const QString& message, const QString& informativeText = "");
 

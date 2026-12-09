@@ -144,6 +144,44 @@ private slots:
 
         QCOMPARE(send(server.url())->error(), QNetworkReply::NoError);
     }
+
+    void fullGatewayResponseGivesTheTunnelQuery()
+    {
+        QByteArray xml = "<jnlp><application-desc>";
+        for (int i = 0; i < 16; ++i) {
+            xml += "<argument>arg" + QByteArray::number(i) + "</argument>";
+        }
+        xml += "</application-desc></jnlp>";
+
+        const auto query = parseGatewayResponse(xml);
+
+        QVERIFY(query.has_value());
+        QCOMPARE(query->queryItemValue("authcookie"), QString("arg1"));
+        QCOMPARE(query->queryItemValue("portal"), QString("arg3"));
+        QCOMPARE(query->queryItemValue("user"), QString("arg4"));
+        QCOMPARE(query->queryItemValue("domain"), QString("arg7"));
+        QCOMPARE(query->queryItemValue("preferred-ip"), QString("arg15"));
+    }
+
+    void shortGatewayResponseIsRejected_data()
+    {
+        QTest::addColumn<QByteArray>("xml");
+        QTest::newRow("empty") << QByteArray();
+        QTest::newRow("html page") << QByteArray("<html><body>Service unavailable</body></html>");
+        QByteArray fifteen = "<jnlp><application-desc>";
+        for (int i = 0; i < 15; ++i) {
+            fifteen += "<argument>arg" + QByteArray::number(i) + "</argument>";
+        }
+        fifteen += "</application-desc></jnlp>";
+        QTest::newRow("15 arguments") << fifteen;
+    }
+
+    void shortGatewayResponseIsRejected()
+    {
+        QFETCH(QByteArray, xml);
+
+        QVERIFY(!parseGatewayResponse(xml).has_value());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestRequestHelper)
