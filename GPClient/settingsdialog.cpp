@@ -13,7 +13,9 @@ SettingsDialog::SettingsDialog(QWidget *parent) :
     ui->setupUi(this);
     ui->clientosInput->addItems(clientOsOptions());
 
-    const auto browsers = loginbrowser::installedBrowsers(QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation));
+    const auto browsers = loginbrowser::installedBrowsers(
+        QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation),
+        qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':', Qt::SkipEmptyParts));
     for (const auto &browser : browsers) {
         ui->otherBrowserCombo->addItem(browser.name, browser.exec);
     }
