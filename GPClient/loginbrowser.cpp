@@ -20,8 +20,16 @@ QString loginbrowser::preloginDefaultBrowser(PreloginTarget target, bool externa
     return target == PreloginTarget::Portal ? "-10" : "0";
 }
 
-QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &dirs)
+QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &dirs, const QStringList &desktops)
 {
+    const auto shownIn = [&desktops](const QString &list) {
+        for (const auto &desktop : list.split(';', Qt::SkipEmptyParts)) {
+            if (desktops.contains(desktop, Qt::CaseInsensitive)) {
+                return true;
+            }
+        }
+        return false;
+    };
     QList<Browser> browsers;
     QSet<QString> names;
     QSet<QString> desktopIds;
@@ -47,6 +55,8 @@ QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &
             QString exec;
             QString tryExec;
             QString mimeType;
+            QString onlyShowIn;
+            QString notShowIn;
             bool noDisplay = false;
             bool inDesktopEntry = false;
             QTextStream stream(&file);
@@ -76,9 +86,17 @@ QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &
                     mimeType = value;
                 } else if (key == "NoDisplay" || key == "Hidden") {
                     noDisplay = noDisplay || value.compare("true", Qt::CaseInsensitive) == 0;
+                } else if (key == "OnlyShowIn") {
+                    onlyShowIn = value;
+                } else if (key == "NotShowIn") {
+                    notShowIn = value;
                 }
             }
 
+            // Snap ships a second Chromium entry with OnlyShowIn=UbuntuFrame and Exec=/usr/bin/false
+            if ((!onlyShowIn.isEmpty() && !shownIn(onlyShowIn)) || shownIn(notShowIn)) {
+                continue;
+            }
             if (!name.isEmpty() && !exec.isEmpty() && !noDisplay
                     && (tryExec.isEmpty() || !QStandardPaths::findExecutable(tryExec).isEmpty())
                     && mimeType.split(';', Qt::SkipEmptyParts).contains("x-scheme-handler/https")

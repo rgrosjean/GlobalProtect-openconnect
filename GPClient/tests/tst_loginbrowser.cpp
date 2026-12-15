@@ -82,8 +82,12 @@ private slots:
             "[Desktop Entry]\nName=Chromium\nExec=/snap/bin/chromium %U\nMimeType=x-scheme-handler/https;\n"));
         QVERIFY(writeDesktopFile("action-only.desktop",
             "[Desktop Entry]\nName=Action only\nExec=app\n[Desktop Action Open]\nMimeType=x-scheme-handler/https;\n"));
+        QVERIFY(writeDesktopFile("chromium_daemon.desktop",
+            "[Desktop Entry]\nName=Chromium\nExec=/usr/bin/false\nMimeType=x-scheme-handler/https;\nOnlyShowIn=UbuntuFrame\n"));
+        QVERIFY(writeDesktopFile("not-on-kde.desktop",
+            "[Desktop Entry]\nName=Not on KDE\nExec=app %u\nMimeType=x-scheme-handler/https;\nNotShowIn=KDE;\n"));
 
-        const auto browsers = loginbrowser::installedBrowsers({dir.path()});
+        const auto browsers = loginbrowser::installedBrowsers({dir.path()}, {"KDE"});
         QCOMPARE(browsers.size(), 1);
         QCOMPARE(browsers.first().name, "Chromium");
         QCOMPARE(browsers.first().exec, "/snap/bin/chromium %U");

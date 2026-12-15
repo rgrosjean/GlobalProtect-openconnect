@@ -27,7 +27,8 @@ struct Browser {
 };
 
 // The browsers among the desktop files in dirs, given in XDG order (most important first).
-QList<Browser> installedBrowsers(const QStringList &dirs);
+// desktops: the names in XDG_CURRENT_DESKTOP, matched against OnlyShowIn and NotShowIn.
+QList<Browser> installedBrowsers(const QStringList &dirs, const QStringList &desktops = {});
 // The program and arguments of a desktop file Exec line that open url.
 QStringList launchArguments(const QString &exec, const QString &url);
 // Starts the browser of an Exec line on url; false if it could not be started.
