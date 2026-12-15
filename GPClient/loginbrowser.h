@@ -2,7 +2,9 @@
 #define LOGINBROWSER_H
 
 #include <QtCore/QMetaType>
+#include <QtCore/QList>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 // Pure helpers of the SAML and CAS Login in the External Browser.
 namespace loginbrowser {
@@ -17,6 +19,15 @@ bool isCallbackUrl(const QString &argument);
 // The settings key of "Log in with the default browser": SAML and CAS Logins run in
 // the External Browser when true.
 inline constexpr const char *SETTING_KEY = "externalBrowserLogin";
+inline constexpr const char *COMMAND_KEY = "externalBrowserCommand";
+
+struct Browser {
+    QString name;
+    QString exec;
+};
+
+QList<Browser> installedBrowsers(const QStringList &dirs);
+QStringList launchArguments(const QString &exec, const QString &url);
 
 enum class PreloginTarget { Portal, Gateway };
 

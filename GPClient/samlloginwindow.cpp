@@ -1,4 +1,5 @@
 #include <QtCore/QUrlQuery>
+#include <QtCore/QProcess>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QLabel>
@@ -102,7 +103,7 @@ void SAMLLoginWindow::loginInExternalBrowser(const QString &samlMethod, const QS
         if (externalLoginUrl.isEmpty()) {
             LOGE << "Could not open a local port to hand the login page to the External Browser";
             failed = true;
-            emit fail("ERR001", "Could not hand the login page to the default browser.");
+            emit fail("ERR001", "Could not hand the login page to the browser.");
             return;
         }
     } else {
@@ -116,8 +117,16 @@ void SAMLLoginWindow::openExternalLoginUrl()
 {
     // The login URL carries no secret, but the SAML request can be long
     LOGI << "Opening the login page in the External Browser: " << externalLoginUrl.toString().left(200);
+    const auto command = gpclient::helper::settings::get(loginbrowser::COMMAND_KEY).toString();
+    if (!command.isEmpty()) {
+        auto arguments = loginbrowser::launchArguments(command, externalLoginUrl.toString());
+        if (!arguments.isEmpty() && QProcess::startDetached(arguments.takeFirst(), arguments)) {
+            return;
+        }
+        LOGE << "Could not start the configured browser";
+    }
     if (!QDesktopServices::openUrl(externalLoginUrl)) {
-        LOGE << "The desktop could not open the External Browser";
+        LOGE << "The desktop could not open the browser";
     }
 }
 

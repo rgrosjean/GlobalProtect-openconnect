@@ -163,6 +163,7 @@ void GPClient::openSettings()
     settingsDialog->setClientos(clientos());
     settingsDialog->setOsVersion(settings::get("os-version", QSysInfo::prettyProductName()).toString());
     settingsDialog->setExternalBrowser(settings::get(loginbrowser::SETTING_KEY, false).toBool());
+    settingsDialog->setBrowserCommand(settings::get(loginbrowser::COMMAND_KEY).toString());
     settingsDialog->show();
 }
 
@@ -171,6 +172,7 @@ void GPClient::onSettingsAccepted()
     settings::save("clientos", settingsDialog->clientos());
     settings::save("os-version", settingsDialog->osVersion());
     settings::save(loginbrowser::SETTING_KEY, settingsDialog->externalBrowser());
+    settings::save(loginbrowser::COMMAND_KEY, settingsDialog->browserCommand());
 }
 
 void GPClient::on_connectButton_clicked()

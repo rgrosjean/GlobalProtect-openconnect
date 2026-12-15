@@ -61,7 +61,7 @@ namespace gpclient {
         namespace settings {
 
             extern QSettings *_settings;
-            static const QStringList reservedKeys {"extraArgs", "clientos", "os-version", "client-version", "host-id", "insecure-tls", loginbrowser::SETTING_KEY};
+            static const QStringList reservedKeys {"extraArgs", "clientos", "os-version", "client-version", "host-id", "insecure-tls", loginbrowser::SETTING_KEY, loginbrowser::COMMAND_KEY};
 
             QVariant get(const QString &key, const QVariant &defaultValue = QVariant());
             QStringList get_all(const QString &key, const QVariant &defaultValue = QVariant());

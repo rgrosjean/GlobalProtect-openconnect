@@ -2,6 +2,8 @@
 // a globalprotectcallback URL handed over by the desktop.
 
 #include <QtTest/QTest>
+#include <QtCore/QFile>
+#include <QtCore/QTemporaryDir>
 
 #include "loginbrowser.h"
 
@@ -55,6 +57,45 @@ private slots:
         QFETCH(QString, value);
 
         QCOMPARE(loginbrowser::preloginDefaultBrowser(target, externalBrowser), value);
+    }
+
+    void discoversInstalledBrowsers()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const auto writeDesktopFile = [&dir](const QString &fileName, const QByteArray &contents) {
+            QFile file(dir.filePath(fileName));
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                return false;
+            }
+            return file.write(contents) == contents.size();
+        };
+
+        QVERIFY(writeDesktopFile("chromium.desktop",
+            "[Desktop Entry]\nName=Chromium\nExec=/snap/bin/chromium %U\nMimeType=x-scheme-handler/https;\n"));
+        QVERIFY(writeDesktopFile("hidden.desktop",
+            "[Desktop Entry]\nName=Hidden\nExec=hidden %U\nMimeType=x-scheme-handler/https;\nNoDisplay=true\n"));
+        QVERIFY(writeDesktopFile("not-browser.desktop",
+            "[Desktop Entry]\nName=Not a browser\nExec=app\nMimeType=text/plain;\n"));
+        QVERIFY(writeDesktopFile("duplicate.desktop",
+            "[Desktop Entry]\nName=Chromium\nExec=/snap/bin/chromium %U\nMimeType=x-scheme-handler/https;\n"));
+        QVERIFY(writeDesktopFile("action-only.desktop",
+            "[Desktop Entry]\nName=Action only\nExec=app\n[Desktop Action Open]\nMimeType=x-scheme-handler/https;\n"));
+
+        const auto browsers = loginbrowser::installedBrowsers({dir.path()});
+        QCOMPARE(browsers.size(), 1);
+        QCOMPARE(browsers.first().name, "Chromium");
+        QCOMPARE(browsers.first().exec, "/snap/bin/chromium %U");
+    }
+
+    void buildsLaunchArguments()
+    {
+        const QString url = "https://identity.example/login";
+        QCOMPARE(loginbrowser::launchArguments("/snap/bin/chromium %U", url),
+                 QStringList({"/snap/bin/chromium", url}));
+        QCOMPARE(loginbrowser::launchArguments("browser %i %u %F", url),
+                 QStringList({"browser", url, url}));
     }
 };
 
