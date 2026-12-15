@@ -189,7 +189,7 @@ GPGateway gpclient::helper::filterPreferredGateway(QList<GPGateway> gateways, co
     return gateway;
 }
 
-QUrlQuery gpclient::helper::parseGatewayResponse(const QByteArray &xml)
+std::optional<QUrlQuery> gpclient::helper::parseGatewayResponse(const QByteArray &xml)
 {
     LOGI << "Start parsing the gateway response...";
 
@@ -201,6 +201,12 @@ QUrlQuery gpclient::helper::parseGatewayResponse(const QByteArray &xml)
         if (xmlReader.name() == QString("argument")) {
             args.append(QUrl::toPercentEncoding(xmlReader.readElementText()));
         }
+    }
+
+    // The last argument read below is the preferred IP, at index 15.
+    if (args.size() < 16) {
+        LOGE << "The gateway response has " << args.size() << " arguments, expected at least 16.";
+        return std::nullopt;
     }
 
     QUrlQuery params{};

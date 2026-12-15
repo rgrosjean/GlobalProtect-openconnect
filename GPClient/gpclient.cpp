@@ -570,10 +570,14 @@ void GPClient::startConnect(ConnectStart start)
     rejectedCookieGateway.clear();
     settings::save("portal", portal());
 
+    // Set on both branches: a Connect that ended without clearing it (an openconnect
+    // error after a saved cookie) must not make this Connect's Gateway login error
+    // start a Portal login.
+    isQuickConnect = !currentGateway().name().isEmpty();
+
     // Login to the previously saved gateway
-    if (!currentGateway().name().isEmpty()) {
+    if (isQuickConnect) {
         LOGI << "Start gateway login using the previously saved gateway...";
-        isQuickConnect = true;
         gatewayLogin();
     } else {
         // Perform the portal login
