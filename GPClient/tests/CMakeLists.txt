@@ -131,6 +131,7 @@ set_tests_properties(tst_privatelog PROPERTIES TIMEOUT 60)
 add_executable(tst_samlloginwindow
     tst_samlloginwindow.cpp
     ../samlloginwindow.cpp
+    ../loginbrowser.cpp
     ../loginpageserver.cpp
     ../enhancedwebview.cpp
     ../enhancedwebpage.cpp
