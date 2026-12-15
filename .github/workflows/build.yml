@@ -73,7 +73,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y dpkg-dev debhelper cmake
           ./scripts/package.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb
           path: artifacts/globalprotect-openconnect-qt_*_amd64.deb
@@ -91,7 +91,7 @@ jobs:
         with:
           sparse-checkout: scripts
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: deb
 
@@ -108,7 +108,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: deb
 
