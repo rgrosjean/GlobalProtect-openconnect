@@ -1,5 +1,4 @@
 #include <QtCore/QUrlQuery>
-#include <QtCore/QProcess>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QLabel>
@@ -119,11 +118,10 @@ void SAMLLoginWindow::openExternalLoginUrl()
     LOGI << "Opening the login page in the External Browser: " << externalLoginUrl.toString().left(200);
     const auto command = gpclient::helper::settings::get(loginbrowser::COMMAND_KEY).toString();
     if (!command.isEmpty()) {
-        auto arguments = loginbrowser::launchArguments(command, externalLoginUrl.toString());
-        if (!arguments.isEmpty() && QProcess::startDetached(arguments.takeFirst(), arguments)) {
+        if (loginbrowser::startBrowser(command, externalLoginUrl.toString())) {
             return;
         }
-        LOGE << "Could not start the configured browser";
+        LOGE << "Could not start the configured browser, opening the default browser instead";
     }
     if (!QDesktopServices::openUrl(externalLoginUrl)) {
         LOGE << "The desktop could not open the browser";

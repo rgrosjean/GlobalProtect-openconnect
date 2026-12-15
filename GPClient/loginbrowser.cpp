@@ -4,6 +4,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QProcess>
 #include <QtCore/QSet>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QTextStream>
 
 bool loginbrowser::isCallbackUrl(const QString &argument)
@@ -23,17 +24,28 @@ QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &
 {
     QList<Browser> browsers;
     QSet<QString> names;
+    QSet<QString> desktopIds;
 
     for (const auto &dir : dirs) {
         QDirIterator it(dir, {"*.desktop"}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
-            QFile file(it.next());
+            const auto path = it.next();
+            // The first directory holding a desktop file ID wins (XDG order: the user's
+            // own entries before the system ones), even when that entry is hidden.
+            const auto desktopId = QDir(dir).relativeFilePath(path).replace('/', '-');
+            if (desktopIds.contains(desktopId)) {
+                continue;
+            }
+            desktopIds.insert(desktopId);
+
+            QFile file(path);
             if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
                 continue;
             }
 
             QString name;
             QString exec;
+            QString tryExec;
             QString mimeType;
             bool noDisplay = false;
             bool inDesktopEntry = false;
@@ -58,14 +70,17 @@ QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &
                     name = value;
                 } else if (key == "Exec") {
                     exec = value;
+                } else if (key == "TryExec") {
+                    tryExec = value;
                 } else if (key == "MimeType") {
                     mimeType = value;
-                } else if (key == "NoDisplay") {
-                    noDisplay = value.compare("true", Qt::CaseInsensitive) == 0;
+                } else if (key == "NoDisplay" || key == "Hidden") {
+                    noDisplay = noDisplay || value.compare("true", Qt::CaseInsensitive) == 0;
                 }
             }
 
             if (!name.isEmpty() && !exec.isEmpty() && !noDisplay
+                    && (tryExec.isEmpty() || !QStandardPaths::findExecutable(tryExec).isEmpty())
                     && mimeType.split(';', Qt::SkipEmptyParts).contains("x-scheme-handler/https")
                     && !names.contains(name)) {
                 names.insert(name);
@@ -80,6 +95,7 @@ QList<loginbrowser::Browser> loginbrowser::installedBrowsers(const QStringList &
 QStringList loginbrowser::launchArguments(const QString &exec, const QString &url)
 {
     QStringList arguments;
+    bool urlPlaced = false;
     for (auto argument : QProcess::splitCommand(exec)) {
         QString expanded;
         for (qsizetype i = 0; i < argument.size(); ++i) {
@@ -87,6 +103,9 @@ QStringList loginbrowser::launchArguments(const QString &exec, const QString &ur
                 const auto fieldCode = argument[++i];
                 if (fieldCode == 'u' || fieldCode == 'U' || fieldCode == 'f' || fieldCode == 'F') {
                     expanded += url;
+                    urlPlaced = true;
+                } else if (fieldCode == '%') {
+                    expanded += '%';
                 }
             } else {
                 expanded += argument[i];
@@ -96,5 +115,15 @@ QStringList loginbrowser::launchArguments(const QString &exec, const QString &ur
             arguments.append(expanded);
         }
     }
+    // An Exec line without a URL field code would start the browser without the login page.
+    if (!urlPlaced && !arguments.isEmpty()) {
+        arguments.append(url);
+    }
     return arguments;
+}
+
+bool loginbrowser::startBrowser(const QString &exec, const QString &url)
+{
+    auto arguments = launchArguments(exec, url);
+    return !arguments.isEmpty() && QProcess::startDetached(arguments.takeFirst(), arguments);
 }

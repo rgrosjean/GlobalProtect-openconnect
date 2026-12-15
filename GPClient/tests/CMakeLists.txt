@@ -103,6 +103,22 @@ target_link_libraries(tst_loginbrowser Qt6::Test Qt6::Core)
 add_test(NAME tst_loginbrowser COMMAND tst_loginbrowser)
 set_tests_properties(tst_loginbrowser PROPERTIES TIMEOUT 60)
 
+# Tests for the browser choice of the Settings dialog.
+add_executable(tst_settingsdialog
+    tst_settingsdialog.cpp
+    ../settingsdialog.cpp
+    ../settingsdialog.ui
+    ../clientos.cpp
+    ../loginbrowser.cpp
+)
+target_include_directories(tst_settingsdialog PRIVATE ${CMAKE_SOURCE_DIR}/GPClient)
+target_link_libraries(tst_settingsdialog Qt6::Test Qt6::Widgets)
+add_test(NAME tst_settingsdialog COMMAND tst_settingsdialog)
+set_tests_properties(tst_settingsdialog PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 60
+)
+
 # Tests for the page that hands a POST login to the External Browser.
 add_executable(tst_loginpageserver
     tst_loginpageserver.cpp

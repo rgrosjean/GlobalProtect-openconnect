@@ -92,10 +92,45 @@ private slots:
     void buildsLaunchArguments()
     {
         const QString url = "https://identity.example/login";
-        QCOMPARE(loginbrowser::launchArguments("/snap/bin/chromium %U", url),
-                 QStringList({"/snap/bin/chromium", url}));
-        QCOMPARE(loginbrowser::launchArguments("browser %i %u %F", url),
-                 QStringList({"browser", url, url}));
+        QCOMPARE(loginbrowser::launchArguments("/snap/bin/chromium %U", url), QStringList({"/snap/bin/chromium", url}));
+        QCOMPARE(loginbrowser::launchArguments("browser %i %u %F", url), QStringList({"browser", url, url}));
+        QCOMPARE(loginbrowser::launchArguments("browser --title=100%% %u", url), QStringList({"browser", "--title=100%", url}));
+        // No URL field code: the URL goes last, or the browser opens without the login page
+        QCOMPARE(loginbrowser::launchArguments("browser --new-window", url), QStringList({"browser", "--new-window", url}));
+    }
+
+    void userEntriesOverrideSystemOnes()
+    {
+        QTemporaryDir user;
+        QTemporaryDir system;
+        QVERIFY(user.isValid() && system.isValid());
+
+        const auto write = [](const QString &path, const QByteArray &contents) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly | QIODevice::Text) && file.write(contents) == contents.size();
+        };
+        const QByteArray browser = "[Desktop Entry]\nMimeType=x-scheme-handler/https;\n";
+
+        // Hidden in the user's directory: the system entry with the same ID is gone too
+        QVERIFY(write(user.filePath("firefox.desktop"), browser + "Name=Firefox\nExec=firefox %u\nHidden=true\n"));
+        QVERIFY(write(system.filePath("firefox.desktop"), browser + "Name=Firefox\nExec=firefox %u\n"));
+        // Edited by the user under another name: listed once, with the user's Exec
+        QVERIFY(write(user.filePath("chromium.desktop"), browser + "Name=My Chromium\nExec=chromium --profile=work %U\n"));
+        QVERIFY(write(system.filePath("chromium.desktop"), browser + "Name=Chromium\nExec=chromium %U\n"));
+        // TryExec names a program that is not installed
+        QVERIFY(write(system.filePath("gone.desktop"), browser + "Name=Gone\nExec=gone %u\nTryExec=/nonexistent/gone\n"));
+
+        const auto browsers = loginbrowser::installedBrowsers({user.path(), system.path()});
+        QCOMPARE(browsers.size(), 1);
+        QCOMPARE(browsers.first().name, "My Chromium");
+        QCOMPARE(browsers.first().exec, "chromium --profile=work %U");
+    }
+
+    void reportsABrowserThatDoesNotStart()
+    {
+        QVERIFY(!loginbrowser::startBrowser("/nonexistent/browser %u", "https://identity.example/login"));
+        QVERIFY(!loginbrowser::startBrowser("", "https://identity.example/login"));
+        QVERIFY(loginbrowser::startBrowser("true %u", "https://identity.example/login"));
     }
 };
 

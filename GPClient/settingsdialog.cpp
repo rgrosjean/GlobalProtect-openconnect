@@ -73,8 +73,14 @@ void SettingsDialog::setBrowserCommand(QString command)
         return;
     }
 
+    // A saved browser no longer installed is not replaced by another one: the option
+    // stays unchecked, and the login uses the default browser.
     const auto index = ui->otherBrowserCombo->findData(command);
-    ui->otherBrowserCombo->setCurrentIndex(index < 0 ? 0 : index);
+    if (index < 0) {
+        ui->otherBrowserInput->setChecked(false);
+        return;
+    }
+    ui->otherBrowserCombo->setCurrentIndex(index);
     ui->otherBrowserInput->setChecked(true);
 }
 
