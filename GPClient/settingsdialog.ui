@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>488</width>
-    <height>220</height>
+    <height>250</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -84,6 +84,23 @@
       <string>Run SAML and CAS logins in your default browser, which may already be signed in to your identity provider. If the browser never returns to gpclient after the login, your Portal does not support it: turn this off.</string>
      </property>
     </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="otherBrowserLayout">
+     <item>
+      <widget class="QCheckBox" name="otherBrowserInput">
+       <property name="text">
+        <string>Log in with other browser</string>
+       </property>
+       <property name="toolTip">
+        <string>Run SAML and CAS logins in the selected browser, which may already be signed in to your identity provider.</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="otherBrowserCombo"/>
+     </item>
+    </layout>
    </item>
    <item>
     <widget class="QLabel" name="noteLabel">

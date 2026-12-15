@@ -23,6 +23,8 @@ public:
 
     void setExternalBrowser(bool externalBrowser);
     bool externalBrowser();
+    void setBrowserCommand(QString command);
+    QString browserCommand();
 
 private:
     Ui::SettingsDialog *ui;
